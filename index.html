@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15100c">
+<title>VidFlip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Josefin+Sans:wght@600;700&family=Caveat:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="top">
+    <a class="logo" href="#">VidFlip</a>
+    <div class="who">
+      <span class="status" id="status">Loading…</span>
+      <select id="classpick" aria-label="Class" hidden></select>
+      <button class="ghost small" id="joinmore" hidden>Join another class</button>
+      <button class="ghost small" id="signout" hidden>Sign out</button>
+    </div>
+  </div>
+  <nav id="nav" hidden></nav>
+</header>
+
+<main>
+<!-- Setup notice, shown only until config.js has real keys -->
+<section class="band" id="v-setup" hidden><div class="card setup">
+  <h1 style="font-size:32px">Almost there</h1>
+  <p>This copy of VidFlip isn't connected to a database yet. Open <code>config.js</code> and paste your Supabase project URL and anon key, then redeploy. The steps are in <code>SETUP.md</code>.</p>
+</div></section>
+
+<!-- Home: students join with a code, teachers sign in -->
+<section class="band" id="v-home" hidden><div class="home">
+  <form class="card" id="joinform" novalidate>
+    <h1>I'm a student</h1>
+    <p class="hint">Enter the 6-character class code your teacher gave you.</p>
+    <label for="jcode">Class code</label>
+    <input id="jcode" class="codein" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC123">
+    <label for="jname">Your name</label>
+    <input id="jname" maxlength="80" autocomplete="name" placeholder="First and last name">
+    <div class="msg" id="jmsg" role="status"></div>
+    <div class="acts" style="margin-top:18px"><button class="rec" type="submit" id="jbtn">Join class</button></div>
+    <p class="hint" style="margin-top:14px">Use the same device and browser each time so your videos stay linked to you.</p>
+  </form>
+  <form class="card" id="tform-auth" novalidate>
+    <h1>I'm the teacher</h1>
+    <p class="hint">Sign in to create classes, post topics and open the wall for sharing.</p>
+    <label for="temail">Email</label>
+    <input id="temail" type="email" autocomplete="email">
+    <label for="tpass">Password</label>
+    <input id="tpass" type="password" autocomplete="current-password" minlength="8">
+    <div class="msg" id="tmsg" role="status"></div>
+    <div class="acts" style="margin-top:18px">
+      <button type="submit" id="tin">Sign in</button>
+      <button type="button" class="ghost" id="tup">Create teacher account</button>
+    </div>
+  </form>
+</div></section>
+
+<!-- Student: post a video -->
+<section class="band" id="v-submit" hidden><div class="wrap grid2">
+  <form class="card" id="form" novalidate>
+    <h1 style="font-size:clamp(28px,4vw,40px)">Post your video response</h1>
+    <p class="hint" id="postingas"></p>
+    <label for="topic">Topic</label>
+    <select id="topic"></select>
+    <label for="title">Video title</label>
+    <input id="title" placeholder="What is your video called?" maxlength="120">
+
+    <div class="canva-box" id="p-link">
+      <h3>Share your Canva video</h3>
+      <label for="url" style="margin-top:8px">Paste your Canva link</label>
+      <input id="url" inputmode="url" autocomplete="off" placeholder="https://www.canva.com/design/…/view">
+      <ol class="steps" style="margin-top:10px">
+        <li>In Canva, click <b>Share</b>.</li>
+        <li>Under <b>Access</b>, choose <b>Anyone with the link</b> and <b>Can view</b>.</li>
+        <li>Click <b>Copy link</b> and paste it here.</li>
+      </ol>
+      <p class="hint" style="margin-top:12px">Can't use Canva? <button type="button" class="linkish" id="m-file">Upload a video file instead</button></p>
+    </div>
+
+    <div id="p-file" hidden>
+      <div class="canva-box" style="border-color:var(--line)">
+        <h3>Upload a video file</h3>
+        <p class="hint">Only if a Canva link won't work. MP4 or MOV, up to 25 MB (about 1 to 2 minutes of phone video).</p>
+        <div class="finder" id="drop" tabindex="0" role="button" aria-label="Choose a video file">
+          <div class="dot"><i></i>REC</div>
+          <div><strong>Drop your video here</strong><small>or tap to choose a file</small></div>
+        </div>
+        <input type="file" id="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" hidden>
+        <p class="hint" id="fname"></p>
+        <p class="hint"><button type="button" class="linkish" id="m-link">Go back to sharing a Canva link</button></p>
+      </div>
+    </div>
+
+    <label for="pref">Class wall preference <span class="hint" style="font-weight:400">(optional)</span></label>
+    <select id="pref">
+      <option value="">No preference</option>
+      <option value="share">I'd like it shared with the class</option>
+      <option value="private">I'd rather it not be shared</option>
+    </select>
+    <p class="hint">Your teacher decides which videos go on the class wall.</p>
+
+    <div class="bar" id="bar"><i></i></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="acts" style="margin-top:20px"><button class="rec" id="send" type="submit">Submit video</button></div>
+  </form>
+  <aside>
+    <div class="card topic" id="tcard"></div>
+    <div class="card" style="margin-top:20px">
+      <h3 style="font-size:20px">My videos in this class</h3>
+      <div id="mine" class="tlist"></div>
+    </div>
+  </aside>
+</div></section>
+
+<!-- Class wall (students and teacher) -->
+<section class="band" id="v-board" hidden><div class="wrap">
+  <div class="feedbar">
+    <select id="ftopic" aria-label="Topic"></select>
+    <a class="btn" id="fexit" href="#submit">Post</a>
+  </div>
+  <div class="row"><h2 style="font-size:clamp(28px,4vw,40px)" id="btitle">Class wall</h2>
+    <div style="width:min(100%,320px)"><label for="btopic" style="margin-top:0">Topic</label><select id="btopic"></select></div></div>
+  <div id="lockmsg"></div>
+  <div class="wall" id="wall"></div>
+  <p class="hint" style="margin-top:28px" id="watchnote" hidden>Your teacher can see how long each video on the wall was watched.</p>
+</div></section>
+
+<!-- Teacher -->
+<section class="band" id="v-teacher" hidden><div class="wrap">
+  <div id="noteacher" class="card" hidden>
+    <h2 style="font-size:26px">This account isn't a teacher account</h2>
+    <p class="hint">Only the first account created on this site becomes the teacher. Ask the site owner to add you, or sign out and join a class with a code as a student.</p>
+  </div>
+  <div id="tmain">
+    <div class="grid2">
+      <div class="card" id="classcard"></div>
+      <form class="card" id="cform" novalidate>
+        <h2 style="font-size:22px">Create a class</h2>
+        <label for="cname">Class name</label>
+        <input id="cname" maxlength="80" placeholder="3rd period English">
+        <div class="acts"><button type="submit">Create class</button></div>
+      </form>
+    </div>
+    <div id="tclass">
+      <div class="row" style="margin-top:32px">
+        <div class="stats"><div><b id="s-total">0</b>videos</div><div><b id="s-rev">0</b>reviewed</div><div><b id="s-stu">0</b>students joined</div></div>
+        <div style="width:min(100%,320px)"><label for="ttopic" style="margin-top:0">Show</label><select id="ttopic"></select></div>
+      </div>
+      <div class="grid2" style="margin-top:28px">
+        <div class="card"><h2 style="font-size:26px">Submissions</h2><div id="tlist"></div></div>
+        <div>
+          <div class="card"><h2 style="font-size:22px">Topics</h2>
+            <form id="topicform" novalidate>
+              <label for="ntitle">New topic title</label><input id="ntitle" maxlength="120" placeholder="Book talk: your favorite chapter">
+              <label for="nprompt">Prompt for students</label><textarea id="nprompt" maxlength="800" placeholder="What should students talk about?"></textarea>
+              <div class="acts"><button type="submit">Add topic</button></div>
+            </form>
+            <div id="topics" class="tlist"></div>
+          </div>
+          <div class="card" style="margin-top:20px"><h2 style="font-size:22px">Students</h2><div id="roster" class="tlist"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<dialog id="dlg"><h3 style="font-size:20px" id="dtext">Are you sure?</h3><p class="hint" id="dsub"></p>
+<div class="acts"><button class="rec" id="dyes">Delete</button><button class="ghost" id="dno">Cancel</button></div></dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
