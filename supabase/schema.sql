@@ -50,6 +50,7 @@ create table if not exists public.topics (
   shared boolean not null default false,
   created_at timestamptz not null default now()
 );
+create unique index if not exists classes_code_lower_idx on public.classes (lower(code));
 create index if not exists topics_class_idx on public.topics (class_id);
 
 create table if not exists public.submissions (
@@ -176,19 +177,25 @@ begin
   return false;
 end $$;
 
--- 6-character class code without look-alike characters (no 0/O, 1/I/L).
+-- Class codes are a classroom item plus a number, like Apple3, Eraser5 or Paper7.
+-- Students can type them in any capitalization.
 create or replace function public.new_class_code() returns text
 language plpgsql security definer set search_path = public as $$
 declare
-  alphabet text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  words text[] := array['Apple','Eraser','Paper','Pencil','Crayon','Marker','Ruler','Glue',
+    'Book','Desk','Chair','Globe','Map','Clock','Chalk','Folder','Binder','Notebook',
+    'Backpack','Lunchbox','Stapler','Tape','Paint','Brush','Easel','Laptop','Sticker',
+    'Bell','Locker','Lamp','Plant','Rug','Board','Pen','Magnet','Puzzle','Story','Poster',
+    'Scissors','Calendar'];
   c text;
+  tries int := 0;
 begin
   loop
-    c := '';
-    for i in 1..6 loop
-      c := c || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
-    end loop;
-    exit when not exists (select 1 from classes where code = c);
+    tries := tries + 1;
+    c := words[1 + floor(random() * array_length(words, 1))::int]
+         || (case when tries <= 100 then 1 + floor(random() * 9)::int
+                  else 10 + floor(random() * 90)::int end)::text;
+    exit when not exists (select 1 from classes where lower(code) = lower(c));
   end loop;
   return c;
 end $$;
@@ -225,7 +232,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'Sign in first'; end if;
   if char_length(n) < 1 or char_length(n) > 80 then raise exception 'Enter your name'; end if;
-  select * into c from classes where code = upper(btrim(coalesce(p_code, '')));
+  select * into c from classes where lower(code) = lower(btrim(coalesce(p_code, '')));
   if not found then raise exception 'No class has that code'; end if;
   insert into members (class_id, user_id, name) values (c.id, auth.uid(), n)
     on conflict (class_id, user_id) do update set name = excluded.name;

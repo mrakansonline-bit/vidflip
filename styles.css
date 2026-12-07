@@ -99,9 +99,9 @@ dialog::backdrop{background:#000a}
 [hidden]{display:none!important}
 .home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:24px;max-width:980px;margin:auto}
 .home h1{font:600 clamp(34px,5vw,44px)/1.05 Caveat,cursive;color:var(--paper)}
-.codein{font:700 clamp(28px,6vw,40px) 'Josefin Sans',sans-serif!important;text-align:center;letter-spacing:.18em;text-transform:uppercase;padding:14px!important}
-.code{font:700 22px 'Josefin Sans',sans-serif;letter-spacing:.14em;color:var(--paper);background:#1a140f;border:1px dashed var(--mute);border-radius:8px;padding:4px 10px;white-space:nowrap}
-.bigcode{font:700 clamp(40px,8vw,64px) 'Josefin Sans',sans-serif;letter-spacing:.18em;color:var(--paper)}
+.codein{font:700 clamp(28px,6vw,40px) 'Josefin Sans',sans-serif!important;text-align:center;letter-spacing:.06em;padding:14px!important}
+.code{font:700 22px 'Josefin Sans',sans-serif;letter-spacing:.04em;color:var(--paper);background:#1a140f;border:1px dashed var(--mute);border-radius:8px;padding:4px 10px;white-space:nowrap}
+.bigcode{font:700 clamp(40px,8vw,64px) 'Josefin Sans',sans-serif;letter-spacing:.04em;color:var(--paper)}
 .setup{max-width:720px;margin:40px auto}
 .setup code{background:#1a140f;padding:2px 6px;border-radius:6px}
 .feedbar{display:none}

@@ -418,8 +418,8 @@ function unloadEmbed(sc) {
 // ---------- student: join and post ----------
 $('#joinform').onsubmit = async e => {
   e.preventDefault(); if (busy) return;
-  const code = $('#jcode').value.trim().toUpperCase(), name = $('#jname').value.trim();
-  if (!/^[A-Z0-9]{6}$/.test(code)) return msg('#jmsg', 'Class codes are 6 letters and numbers.', 'err');
+  const code = $('#jcode').value.replace(/\s+/g, ''), name = $('#jname').value.trim();
+  if (!/^[a-z]+[0-9]{1,2}$/i.test(code) && !/^[A-Z0-9]{6}$/i.test(code)) return msg('#jmsg', 'Class codes are a word and a number, like Apple3.', 'err');
   if (!name) return msg('#jmsg', 'Add your name so your teacher knows who you are.', 'err');
   busy = true; joining = true; $('#jbtn').disabled = true;
   try {

@@ -36,7 +36,7 @@ In Supabase open **Authentication > URL Configuration**, set **Site URL** to you
 1. Open the site link, go to **I'm the teacher**, enter your email and a password, and click **Create teacher account**.
 2. Click the link in the confirmation email, then sign in.
    - The **first** account to sign in becomes the teacher. Anyone who signs up later can't create classes or see yours.
-3. Create a class. You get a 6-character code like `K7M2QX`.
+3. Create a class. You get a code made of a classroom word and a number, like `Apple3`. Students can type it in any capitalization.
 4. Add a topic, then give students the link and the code.
 
 ## How it works for students
