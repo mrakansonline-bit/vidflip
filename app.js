@@ -566,7 +566,7 @@ $('#form').onsubmit = async e => {
     $('#btopic').value = topicId;
     justPosted = { title, kind: row.kind, url: row.url || '' };
     feedPref = false; // show the grid so the confirmation is visible
-    await loadClass();
+    try { await loadClass() } catch (e2) { console.warn(e2) }
     clearMsg('#msg');
     location.hash = '#board'; route(); renderBoard(); scrollTo(0, 0);
   } catch (err) {
