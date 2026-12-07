@@ -211,6 +211,16 @@ function patch(box, rows, emptyHtml) {
   for (const c of old.values()) c.remove();
 }
 
+let justPosted = null; // { title, kind, url } right after a student posts
+function postedCard() {
+  if (!justPosted || role !== 'student') return '';
+  const j = justPosted, canva = j.kind === 'canva';
+  return `<div class="posted" role="status"><h3>✅ Posted! "${esc(j.title)}" is in.</h3>${canva
+    ? `<p>Your video is first on the wall below. Tap <b>Play</b> and watch a few seconds to check it works.</p>
+       <p class="warn"><b>Does it say "We can't show this page"?</b> Then your Canva video is still private. In Canva, click <b>Share</b>, set access to <b>Anyone with the link</b> and <b>Can view</b>. You don't need to post again; just come back and it will play.</p>`
+    : `<p>Your video is first on the wall below. Tap play to check it works.</p>`}
+    <div class="acts">${canva ? `<a class="btn ghost small" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">Open my link in Canva ↗</a>` : ''}<button type="button" class="small" data-postok>It plays ✓</button></div></div>`;
+}
 function boardItems() {
   const tid = $('#btopic').value, t = topics.find(x => x.id === tid);
   const mine = subs.filter(s => s.user_id === uid && s.topic_id === tid);
@@ -235,9 +245,10 @@ function stickerHtml(id) {
 }
 
 function renderBoard() {
-  const { t, items, lock, unlocked } = boardItems();
+  let { t, items, lock, unlocked } = boardItems();
+  if (justPosted) items = [...items.filter(s => s.user_id === uid), ...items.filter(s => s.user_id !== uid)];
   $('#btitle').textContent = t ? t.title : 'Class wall';
-  $('#lockmsg').innerHTML = lock;
+  $('#lockmsg').innerHTML = postedCard() + lock;
   const emptyMsg = (role !== 'teacher' && lock) ? '' : `<div class="empty" style="grid-column:1/-1">${t ? 'No videos for this topic yet.' : 'No topics yet.'}</div>`;
   patch($('#wall'), items.map(it => ({ key: it.id, html: `<article class="tile" style="--r:${tilt(it.id)}deg">${screen(it)}<div class="meta"><b>${esc(it.title)}</b><span>${esc(it.name)} · ${esc(fmtTime(it.created_at))}</span><button type="button" class="expand" data-expand>▶ Watch full screen</button>${it.on_wall ? '' : `<span class="flag soft">${role === 'teacher' ? 'Kept off the class wall' : 'Your teacher kept this one off the class wall'}</span>`}</div><div class="stk"></div></article>` })), emptyMsg);
   for (const el of $$('#wall .tile')) el.querySelector('.stk').innerHTML = unlocked && subs.find(x => x.id === el.dataset.k)?.on_wall ? stickerHtml(el.dataset.k) : '';
@@ -387,7 +398,7 @@ function leaveAll(how, keepalive) {
 }
 addEventListener('pagehide', () => leaveAll('left', true));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') leaveAll('left', true) });
-addEventListener('hashchange', () => { if ((location.hash || '').slice(1) !== 'board') { leaveAll('left'); $$('#wall video').forEach(v => v.pause()) } });
+addEventListener('hashchange', () => { if ((location.hash || '').slice(1) !== 'board') { if (justPosted) { justPosted = null; feedPref = null } leaveAll('left'); $$('#wall video').forEach(v => v.pause()) } });
 setInterval(() => { for (const t of tracks.values()) if (t.how === 'watching') { t.dirty = true; flush(t) } }, 10000);
 
 function render() {
@@ -553,7 +564,11 @@ $('#form').onsubmit = async e => {
     $('#title').value = ''; $('#url').value = ''; $('#pref').value = ''; file = null; $('#fname').textContent = ''; $('#drop').querySelector('video')?.remove(); $('#file').value = '';
     uploaded = null;
     $('#btopic').value = topicId;
+    justPosted = { title, kind: row.kind, url: row.url || '' };
+    feedPref = false; // show the grid so the confirmation is visible
     await loadClass();
+    clearMsg('#msg');
+    location.hash = '#board'; route(); renderBoard(); scrollTo(0, 0);
   } catch (err) {
     msg('#msg', err.message || 'Something went wrong. Try again.', 'err');
     if (uploaded) sb.storage.from('videos').remove([uploaded]);
@@ -609,6 +624,7 @@ $('#dno').onclick = () => { confirmFn = null; $('#dlg').close() };
 $('#dyes').onclick = async () => { const f = confirmFn; confirmFn = null; $('#dlg').close(); if (f) { try { await f() } catch (e) { setStatus('That did not work. Try again.') } await loadClass() } };
 
 document.addEventListener('click', async e => {
+  if (e.target.closest('[data-postok]')) { justPosted = null; feedPref = null; renderBoard(); route(); return }
   const play = e.target.closest('[data-play]');
   if (play) { loadEmbed(play.closest('.screen')); return }
   const out = e.target.closest('#wall .screen a');

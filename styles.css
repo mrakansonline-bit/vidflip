@@ -209,3 +209,12 @@ details.an summary{cursor:pointer;font-weight:600;font-size:15px}
 .checklist input{width:22px;height:22px;min-height:0;accent-color:var(--ok)}
 .guide-head .phone,.watchhow .phone{width:280px}
 @media(max-width:720px){.guide-head .phone,.watchhow .phone{width:min(100%,260px)}}
+
+/* confirmation after a student posts */
+.posted{background:var(--paper);color:var(--paperink);border-radius:14px;padding:18px 20px;margin:14px 0 18px;border-left:6px solid #3a9d5d;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.posted h3{margin:0 0 6px;font-size:20px}
+.posted p{margin:6px 0;line-height:1.45}
+.posted .warn{background:#fff6dc;border-radius:10px;padding:10px 12px;border:1px solid #e6c56b}
+.posted .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.posted .btn.ghost{color:var(--paperink);border-color:var(--paperink);background:transparent}
+.posted [data-postok]{background:#2f8a4f;color:#fff;border:0;border-radius:999px;padding:8px 16px;font-weight:700}
