@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Josefin+Sans:wght@600;700&family=Caveat:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(localStorage.getItem("vf-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261207f">
+<link rel="stylesheet" href="styles.css?v=20261207g">
 </head>
 <body>
 <header>
@@ -255,6 +255,19 @@
       </div>
       <div class="grid2" style="margin-top:28px">
         <div class="card"><h2 style="font-size:26px">Submissions</h2><div id="tlist"></div></div>
+        <div class="card" id="endcard" style="margin-top:20px"><h2 style="font-size:26px">End of class or semester</h2>
+          <p class="hint">Save the videos before you wrap up. Pick the ones you want, in class wall order, and copy their links into VidGetGo (or any downloader) to stitch them together for OneDrive.</p>
+          <details id="endbox"><summary class="btn ghost small" style="display:inline-flex;margin-top:8px">🎓 Choose videos to save</summary>
+            <div class="endtools"><label class="check" style="margin:0"><input type="checkbox" id="endwall" checked> Only videos on the class wall</label>
+              <button type="button" class="ghost small" id="endall">Select all</button><button type="button" class="ghost small" id="endnone">Select none</button></div>
+            <ol id="endlist" class="endlist"></ol>
+            <div class="acts"><button type="button" class="small" id="endcopy">Copy link list</button><button type="button" class="ghost small" id="endtxt">Download .txt</button><button type="button" class="ghost small" id="endcsv">Download CSV</button></div>
+            <p class="hint" id="endmsg" aria-live="polite"></p>
+            <p class="hint">Canva links open the student's design. Uploaded-file links work for 7 days after you copy them.</p>
+            <h3 style="font-size:18px;margin-top:18px">Then close things down</h3>
+            <div class="acts"><button type="button" class="ghost small" id="endclose">Close posting on every topic</button><button type="button" class="ghost small" id="endunshare">Stop sharing on every topic</button></div>
+            <p class="hint">Nothing is removed. When your videos are saved, you can use the class card above to clear the class out, or Make a new code so old students can't rejoin.</p>
+          </details></div>
         <div class="card" id="safetycard" style="margin-top:20px"><h2 style="font-size:26px">Comment safety</h2>
           <p class="hint">Every comment is checked for unkind or inappropriate words before anyone sees it. A student who tries one is put on hold: their next comments wait for your OK until you clear them.</p><div id="safety"></div></div>
         <div class="card" id="partcard" style="margin-top:20px"><div class="row" style="align-items:center;margin:0"><h2 style="font-size:26px">Participation</h2><button type="button" class="ghost small" id="partcsv">Download for grading (CSV)</button></div>
@@ -292,6 +305,6 @@
 <dialog id="dlg"><h3 style="font-size:20px" id="dtext">Are you sure?</h3><p class="hint" id="dsub"></p>
 <div class="acts"><button class="rec" id="dyes">Delete</button><button class="ghost" id="dno">Cancel</button></div></dialog>
 
-<script type="module" src="app.js?v=20261207f"></script>
+<script type="module" src="app.js?v=20261207g"></script>
 </body>
 </html>

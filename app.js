@@ -350,6 +350,7 @@ function renderTeacher() {
     : `<p class="hint">No students yet. Share the code <span class="code">${esc(c.code)}</span>.</p>`;
   renderParticipation(items);
   renderSafety();
+  renderEnd();
 }
 
 // ---------- class channel: play every included video in order, looping (teacher) ----------
@@ -431,6 +432,86 @@ document.addEventListener('keydown', e => {
   chWake();
 }, true);
 document.addEventListener('visibilitychange', async () => { if (!$('#channel').hidden && document.visibilityState === 'visible' && (!ch.lock || ch.lock.released)) { try { ch.lock = await navigator.wakeLock?.request('screen') } catch { } } });
+
+// ---------- end of class or semester: export links for a downloader ----------
+const endPicked = new Set();
+const endSeen = new Set();
+function endItems() {
+  const tid = $('#ttopic').value, order = new Map(topics.map((t, i) => [t.id, i]));
+  return subs.filter(s => (!tid || s.topic_id === tid) && (!$('#endwall').checked || s.on_wall))
+    .sort((a, b) => (order.get(a.topic_id) ?? 0) - (order.get(b.topic_id) ?? 0) || a.created_at.localeCompare(b.created_at));
+}
+function renderEnd() {
+  if (!$('#endbox').open) return;
+  const items = endItems();
+  for (const it of items) if (!endSeen.has(it.id)) { endSeen.add(it.id); endPicked.add(it.id) } // new videos start selected
+  setHtml($('#endlist'), items.length ? items.map(it => `<li><label class="check" style="margin:0"><input type="checkbox" data-endpick="${esc(it.id)}">
+    <span><b>${esc(it.title)}</b> <span class="hint">${esc(it.name)} · ${esc(topicName(it.topic_id))} · ${it.kind === 'file' ? 'uploaded file' : it.kind === 'canva' ? 'Canva' : 'web link'}</span></span></label></li>`).join('')
+    : '<li class="hint">No videos to save for this choice.</li>');
+  for (const i of $$('#endlist [data-endpick]')) i.checked = endPicked.has(i.dataset.endpick);
+}
+function cleanCanva(u) {
+  try {
+    const m = new URL(u).pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/(view|watch|edit)\/?$/);
+    if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view`;
+  } catch { }
+  return u;
+}
+async function endRows() {
+  const items = endItems().filter(it => endPicked.has(it.id));
+  $('#endmsg').textContent = items.length ? 'Getting links…' : 'Pick at least one video.';
+  const files = items.filter(i => i.kind === 'file').map(i => i.storage_path), longUrl = new Map();
+  if (files.length) {
+    const { data } = await sb.storage.from('videos').createSignedUrls(files, 7 * 24 * 3600);
+    for (const r of data || []) if (r.signedUrl) longUrl.set(r.path, r.signedUrl);
+  }
+  const rows = [];
+  for (const it of items) {
+    let url = it.kind === 'file' ? longUrl.get(it.storage_path) || '' : it.url;
+    if (it.kind === 'canva') url = cleanCanva(await expandCanva(url));
+    rows.push({ n: rows.length + 1, topic: topicName(it.topic_id), name: it.name, title: it.title, kind: it.kind === 'file' ? 'Uploaded file' : it.kind === 'canva' ? 'Canva' : 'Web link', url, posted: it.created_at });
+  }
+  return rows;
+}
+function endFile(name, text, type) {
+  const a = document.createElement('a'), c = curClass();
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = `${(c?.name || 'class').replace(/[^\w -]/g, '')} ${name}`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('#endbox').addEventListener('toggle', renderEnd);
+$('#endwall').onchange = renderEnd;
+$('#endall').onclick = () => { endItems().forEach(i => endPicked.add(i.id)); renderEnd() };
+$('#endnone').onclick = () => { endItems().forEach(i => endPicked.delete(i.id)); renderEnd() };
+$('#endlist').addEventListener('change', e => { const i = e.target.closest('[data-endpick]'); if (i) { if (i.checked) endPicked.add(i.dataset.endpick); else endPicked.delete(i.dataset.endpick) } });
+$('#endcopy').onclick = async () => {
+  const rows = await endRows(); if (!rows.length) return;
+  const text = rows.map(r => r.url).filter(Boolean).join('\n');
+  try { await navigator.clipboard.writeText(text); $('#endmsg').textContent = `Copied ${rows.length} link${rows.length === 1 ? '' : 's'}, in order. Paste them into VidGetGo.` }
+  catch { endFile('video links.txt', text, 'text/plain'); $('#endmsg').textContent = 'Your browser blocked copying, so the list was downloaded as a .txt file instead.' }
+};
+$('#endtxt').onclick = async () => {
+  const rows = await endRows(); if (!rows.length) return;
+  endFile('video links.txt', rows.map(r => r.url).filter(Boolean).join('\r\n') + '\r\n', 'text/plain');
+  $('#endmsg').textContent = `Saved ${rows.length} link${rows.length === 1 ? '' : 's'}, one per line.`;
+};
+$('#endcsv').onclick = async () => {
+  const rows = await endRows(); if (!rows.length) return;
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  endFile('videos.csv', '﻿' + [['Order', 'Topic', 'Student', 'Title', 'Type', 'Link', 'Posted'].map(q).join(','), ...rows.map(r => [r.n, r.topic, r.name, r.title, r.kind, r.url, fmtTime(r.posted)].map(q).join(','))].join('\r\n'), 'text/csv');
+  $('#endmsg').textContent = `Saved a CSV of ${rows.length} video${rows.length === 1 ? '' : 's'}.`;
+};
+async function endTopics(field, label) {
+  const ids = topics.filter(t => t[field]).map(t => t.id);
+  if (!ids.length) { $('#endmsg').textContent = `Every topic is already ${label}.`; return }
+  const { error } = await sb.from('topics').update({ [field]: false }).in('id', ids);
+  if (error) { $('#endmsg').textContent = 'Could not change the topics. Try again.'; return }
+  topics.forEach(t => { if (ids.includes(t.id)) t[field] = false });
+  $('#endmsg').textContent = `Done: ${ids.length} topic${ids.length === 1 ? '' : 's'} ${label}.`;
+  renderTeacher(); renderBoard();
+}
+$('#endclose').onclick = () => endTopics('open', 'closed for posting');
+$('#endunshare').onclick = () => endTopics('shared', 'no longer shared');
 
 // ---------- participation (teacher view) ----------
 function teacherComments(subId) {

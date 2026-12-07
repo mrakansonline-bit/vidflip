@@ -299,3 +299,11 @@ details.an summary{cursor:pointer;font-weight:600;font-size:15px}
 .flagrow:first-child{border-top:0}
 :root[data-theme=light] #v-home{background:radial-gradient(ellipse 70% 60% at 85% 10%,#f0dcc0 0%,transparent 70%),radial-gradient(ellipse 50% 50% at 0% 90%,#efe0c8 0%,transparent 70%)}
 .print-inner{--head:#efe4cf;--ink:#f3e7d3;--mute:#b9a78d;--field:#1a140f;--line:#3b2f25}
+
+/* end of class export */
+.endtools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 6px}
+.endlist{max-height:340px;overflow-y:auto;margin:8px 0;padding:6px 10px 6px 30px;border:1px solid var(--line);border-radius:10px}
+.endlist li{padding:5px 0}
+.endlist .check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
+.endlist input{width:auto;min-height:0;margin-top:4px}
+#endbox>summary{list-style:none}#endbox>summary::-webkit-details-marker{display:none}
