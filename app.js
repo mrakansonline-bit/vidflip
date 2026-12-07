@@ -142,7 +142,7 @@ async function loadClass() {
     const ids = subs.map(x => x.id);
     reactions = [];
     if (ids.length) {
-      const r = await sb.from('reactions').select('submission_id,user_id,emoji').in('submission_id', ids);
+      const r = await sb.from('reactions').select('submission_id,user_id,emoji,created_at').in('submission_id', ids);
       reactions = r.data || [];
     }
     if (role === 'teacher') {
@@ -302,6 +302,7 @@ function renderTeacher() {
     <div class="hint">${esc(it.name)} · ${esc(topicName(it.topic_id))} · ${esc(fmtTime(it.created_at))} · ${it.kind === 'file' ? 'Uploaded file' : it.kind === 'canva' ? 'Canva link' : 'Web link'}</div>
     <div>${it.wall_request === 'private' ? '<span class="flag">Student would rather it not be shared</span> ' : it.wall_request === 'share' ? '<span class="flag soft">Student would like it shared</span> ' : ''}<span class="pill ${it.on_wall ? 'on' : 'closed'}">${it.on_wall ? 'On the class wall' : 'Kept off the class wall'}</span></div>
     ${it.kind !== 'file' ? `<div class="hint" style="overflow-wrap:anywhere"><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.url)}</a></div>` : ''}
+    ${stickerSummary(it.id)}
     <label for="n-${esc(it.id)}">Private note</label><textarea id="n-${esc(it.id)}" data-note="${esc(it.id)}" placeholder="Feedback or a grade, only you see this">${esc(r.note || '')}</textarea>
     <div class="acts"><label class="check"><input type="checkbox" data-rev="${esc(it.id)}" ${r.reviewed ? 'checked' : ''}>Reviewed</label>
     <button class="small ${it.on_wall ? 'ghost' : ''}" data-wall="${esc(it.id)}">${it.on_wall ? 'Keep off class wall' : 'Include on class wall'}</button>
@@ -316,6 +317,53 @@ function renderTeacher() {
   }).join('') : '<p class="hint">No topics yet. Add one above.</p>';
   $('#roster').innerHTML = roster.length ? roster.map(m => `<div><span>${esc(m.name)}<br><span class="hint">Joined ${esc(fmtTime(m.joined_at))}</span></span><button class="ghost small" data-kick="${esc(m.user_id)}">Remove</button></div>`).join('')
     : `<p class="hint">No students yet. Share the code <span class="code">${esc(c.code)}</span>.</p>`;
+  renderParticipation(items);
+}
+
+// ---------- participation (teacher view) ----------
+const nameOf = id => roster.find(m => m.user_id === id)?.name || (id === uid ? 'You (teacher)' : 'Removed student');
+function stickerSummary(subId) {
+  const rs = reactions.filter(r => r.submission_id === subId);
+  if (!rs.length) return '<div class="hint stk-who">Stickers: none yet</div>';
+  const by = {};
+  for (const r of rs) (by[r.emoji] ||= []).push(nameOf(r.user_id));
+  return `<div class="hint stk-who">Stickers: ${STICKERS.filter(e => by[e]).map(e => `<span>${e} ${by[e].map(esc).join(', ')}</span>`).join(' · ')}</div>`;
+}
+function participation(items) {
+  const ids = new Set(items.map(i => i.id));
+  const rs = reactions.filter(r => ids.has(r.submission_id)), vs = views.filter(v => ids.has(v.submission_id));
+  return roster.map(m => {
+    const mine = items.filter(i => i.user_id === m.user_id);
+    const myViews = vs.filter(v => v.viewer_id === m.user_id);
+    const given = rs.filter(r => r.user_id === m.user_id);
+    const got = rs.filter(r => mine.some(i => i.id === r.submission_id) && r.user_id !== m.user_id);
+    return { m, posted: mine.length, watched: new Set(myViews.map(v => v.submission_id)).size,
+      secs: myViews.reduce((a, v) => a + (v.watched_seconds || 0), 0), given, got,
+      people: new Set(given.map(r => subs.find(s => s.id === r.submission_id)?.user_id).filter(x => x && x !== m.user_id)).size };
+  }).sort((a, b) => a.m.name.localeCompare(b.m.name));
+}
+function renderParticipation(items) {
+  const rows = participation(items);
+  setHtml($('#part'), rows.length ? `<div class="ptable" role="table">
+    <div class="ph" role="row"><span>Student</span><span>Posted</span><span>Videos watched</span><span>Watch time</span><span>Stickers given</span><span>Stickers received</span></div>
+    ${rows.map(r => {
+      const detail = r.given.length ? r.given.slice().sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '')).map(g => {
+        const s = subs.find(x => x.id === g.submission_id);
+        return `<li>${g.emoji} to <b>${esc(s ? nameOf(s.user_id) : '?')}</b> on "${esc(s?.title || '')}"${g.created_at ? ` <span class="hint">${esc(fmtTime(g.created_at))}</span>` : ''}</li>`;
+      }).join('') : '<li class="hint">No stickers given yet.</li>';
+      return `<details class="prow"><summary role="row"><span><b>${esc(r.m.name)}</b></span><span>${r.posted ? '✓ ' + r.posted : '<span class="flag">not yet</span>'}</span><span>${r.watched} of ${items.filter(i => i.on_wall && i.user_id !== r.m.user_id).length}</span><span>${mmss(r.secs)}</span><span>${r.given.length}${r.people ? ` <span class="hint">to ${r.people} classmate${r.people === 1 ? '' : 's'}</span>` : ''}</span><span>${r.got.length}</span></summary><ul>${detail}</ul></details>`;
+    }).join('')}</div>` : '<p class="hint">No students yet.</p>');
+}
+function participationCsv() {
+  const tid = $('#ttopic').value, items = subs.filter(it => !tid || it.topic_id === tid);
+  const q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const lines = [['Student', 'Videos posted', 'Classmate videos watched', 'Watch time (seconds)', 'Stickers given', 'Classmates given stickers', 'Stickers received', 'Sticker detail'].map(q).join(',')];
+  for (const r of participation(items)) lines.push([r.m.name, r.posted, r.watched, Math.round(r.secs), r.given.length, r.people, r.got.length,
+    r.given.map(g => { const s = subs.find(x => x.id === g.submission_id); return `${g.emoji} to ${s ? nameOf(s.user_id) : '?'} (${s?.title || ''})` }).join('; ')].map(q).join(','));
+  const c = curClass(), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
+  a.download = `${(c?.name || 'class').replace(/[^\w -]/g, '')} participation${tid ? ' - ' + topicName(tid).replace(/[^\w -]/g, '') : ''}.csv`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
 // ---------- watch tracking (teacher view) ----------
@@ -642,6 +690,7 @@ $('#dno').onclick = () => { confirmFn = null; $('#dlg').close() };
 $('#dyes').onclick = async () => { const f = confirmFn; confirmFn = null; $('#dlg').close(); if (f) { try { await f() } catch (e) { setStatus('That did not work. Try again.') } await loadClass() } };
 
 document.addEventListener('click', async e => {
+  if (e.target.closest('#partcsv')) { participationCsv(); return }
   if (e.target.closest('[data-postok]')) { justPosted = null; feedPref = null; renderBoard(); route(); return }
   const play = e.target.closest('[data-play]');
   if (play) { loadEmbed(play.closest('.screen')); return }
