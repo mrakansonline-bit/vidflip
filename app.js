@@ -28,17 +28,26 @@ const isMobile = () => matchMedia('(max-width:700px)').matches;
 let feedPref = null; // null = automatic (feed on phones, grid on computers)
 const feedOn = () => feedPref ?? isMobile();
 
-// Turn a Canva share link into its embeddable player, when we can.
+// Turn a Canva share link into its embeddable player, so it plays inside VidFlip.
 function canvaEmbed(u) {
   try {
     const url = new URL(u);
+    // Short share links (canva.link/abc…, canva.com/d/abc…) redirect to the design; load them in the player frame directly.
+    if (/(^|\.)canva\.link$/.test(url.hostname) && /^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.origin + url.pathname;
     if (!/(^|\.)canva\.com$/.test(url.hostname)) return null;
+    if (/^\/d\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return 'https://www.canva.com' + url.pathname;
     let m = url.pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/(view|watch)\/?$/);
     if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
     m = url.pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/(view|watch)\/?$/);
     if (m) return `https://www.canva.com/design/${m[1]}/view?embed`;
   } catch { }
   return null;
+}
+// Students sometimes paste Canva's whole embed code; pull the link out of it.
+function cleanLink(v) {
+  v = v.trim();
+  const m = v.match(/src=["']([^"']+)["']/i) || v.match(/https:\/\/\S+/);
+  return m ? m[1] || m[0] : v;
 }
 function isCanvaEditLink(u) { try { const x = new URL(u); return isCanva(u) && /\/edit\/?$/.test(x.pathname) } catch { return false } }
 
@@ -524,7 +533,7 @@ $('#form').onsubmit = async e => {
   busy = true; $('#send').disabled = true;
   try {
     if (mode === 'link') {
-      const url = $('#url').value.trim();
+      const url = cleanLink($('#url').value).replace(/&amp;/g, '&');
       if (!/^https:\/\/\S+$/.test(url)) throw new Error('Paste the full Canva link. It starts with https://');
       if (isCanvaEditLink(url)) throw new Error('That is an edit link, so classmates could change your design. In Canva, click Share, set access to "Anyone with the link" and "Can view", then copy the link again.');
       row.kind = isCanva(url) ? 'canva' : 'link'; row.url = url;
