@@ -28,15 +28,32 @@ const isMobile = () => matchMedia('(max-width:700px)').matches;
 let feedPref = null; // null = automatic (feed on phones, grid on computers)
 const feedOn = () => feedPref ?? isMobile();
 
+// Canva short links (canva.link/abc…, canva.com/d/abc…) can't be shown in a frame, and the browser
+// can't follow them itself, so a small Supabase function expands them to the full design link.
+const isCanvaShort = u => /^https:\/\/(canva\.link\/[A-Za-z0-9_-]+|(www\.)?canva\.com\/d\/[A-Za-z0-9_-]+)\/?$/.test((u || '').trim());
+const expanded = new Map(Object.entries(JSON.parse(localStorage.getItem('vf-canva') || '{}')));
+async function expandCanva(u) {
+  if (!isCanvaShort(u)) return u;
+  if (expanded.has(u)) return expanded.get(u);
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/resolve-canva`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY }, body: JSON.stringify({ url: u }) });
+    const j = await r.json();
+    if (j.url && /^https:\/\/www\.canva\.com\/design\//.test(j.url)) {
+      expanded.set(u, j.url);
+      try { localStorage.setItem('vf-canva', JSON.stringify(Object.fromEntries([...expanded].slice(-300)))) } catch { }
+      return j.url;
+    }
+  } catch { }
+  return u;
+}
+const expanding = new Set();
+const canvaLink = u => expanded.get(u) || u;
 // Turn a Canva share link into its embeddable player, so it plays inside VidFlip.
 function canvaEmbed(u) {
   try {
-    const url = new URL(u);
-    // Short share links (canva.link/abc…, canva.com/d/abc…) redirect to the design; load them in the player frame directly.
-    if (/(^|\.)canva\.link$/.test(url.hostname) && /^\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return url.origin + url.pathname;
+    const url = new URL(canvaLink(u));
     if (!/(^|\.)canva\.com$/.test(url.hostname)) return null;
-    if (/^\/d\/[A-Za-z0-9_-]+\/?$/.test(url.pathname)) return 'https://www.canva.com' + url.pathname;
-    let m = url.pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/(view|watch)\/?$/);
+    let m = url.pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/(view|watch|edit)\/?$/);
     if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/view?embed`;
     m = url.pathname.match(/^\/design\/([A-Za-z0-9_-]+)\/(view|watch)\/?$/);
     if (m) return `https://www.canva.com/design/${m[1]}/view?embed`;
@@ -49,7 +66,6 @@ function cleanLink(v) {
   const m = v.match(/src=["']([^"']+)["']/i) || v.match(/https:\/\/\S+/);
   return m ? m[1] || m[0] : v;
 }
-function isCanvaEditLink(u) { try { const x = new URL(u); return isCanva(u) && /\/edit\/?$/.test(x.pathname) } catch { return false } }
 
 // ---------- views ----------
 const VIEWS = ['setup', 'home', 'submit', 'board', 'teacher', 'guide'];
@@ -158,7 +174,7 @@ function screen(it, big) {
   const ok = /^https:\/\//.test(it.url || '');
   if (!ok) return '<div class="screen"><small style="color:#bbb">Link unavailable</small></div>';
   const emb = it.kind === 'canva' ? canvaEmbed(it.url) : null;
-  const open = `<a class="open" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`;
+  const open = `<a class="open" href="${esc(emb ? emb.replace('?embed', '') : it.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`;
   if (emb) return `<div class="screen" data-embed="${esc(emb)}">${open}<button type="button" class="play" data-play aria-label="Play ${esc(it.title)}"><span class="tri"></span><small>Play Canva video</small></button></div>`;
   return `<div class="screen"><a class="play" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer"><span class="tri"></span><small>${it.kind === 'canva' ? 'Watch on Canva' : 'Open video'} · ${esc(hostOf(it.url))}</small></a></div>`;
 }
@@ -247,6 +263,9 @@ function stickerHtml(id) {
 function renderBoard() {
   let { t, items, lock, unlocked } = boardItems();
   if (justPosted) items = [...items.filter(s => s.user_id === uid), ...items.filter(s => s.user_id !== uid)];
+  for (const it of items) if (it.kind === 'canva' && isCanvaShort(it.url) && !expanded.has(it.url) && !expanding.has(it.url)) {
+    expanding.add(it.url); expandCanva(it.url).then(x => { if (x !== it.url) renderBoard() });
+  }
   $('#btitle').textContent = t ? t.title : 'Class wall';
   $('#lockmsg').innerHTML = postedCard() + lock;
   const emptyMsg = (role !== 'teacher' && lock) ? '' : `<div class="empty" style="grid-column:1/-1">${t ? 'No videos for this topic yet.' : 'No topics yet.'}</div>`;
@@ -546,8 +565,7 @@ $('#form').onsubmit = async e => {
     if (mode === 'link') {
       const url = cleanLink($('#url').value).replace(/&amp;/g, '&');
       if (!/^https:\/\/\S+$/.test(url)) throw new Error('Paste the full Canva link. It starts with https://');
-      if (isCanvaEditLink(url)) throw new Error('That is an edit link, so classmates could change your design. In Canva, click Share, set access to "Anyone with the link" and "Can view", then copy the link again.');
-      row.kind = isCanva(url) ? 'canva' : 'link'; row.url = url;
+      row.kind = isCanva(url) ? 'canva' : 'link'; row.url = row.kind === 'canva' ? await expandCanva(url) : url;
     } else {
       if (!file) throw new Error('Choose a video file first.');
       const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
