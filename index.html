@@ -33,32 +33,50 @@
 </div></section>
 
 <!-- Home: students join with a code, teachers sign in -->
-<section class="band" id="v-home" hidden><div class="home">
-  <form class="card" id="joinform" novalidate>
-    <h1>I'm a student</h1>
-    <p class="hint">Enter the class code your teacher gave you, like Apple3.</p>
-    <label for="jcode">Class code</label>
-    <input id="jcode" class="codein" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Apple3">
-    <label for="jname">Your name</label>
-    <input id="jname" maxlength="80" autocomplete="name" placeholder="First and last name">
-    <div class="msg" id="jmsg" role="status"></div>
-    <div class="acts" style="margin-top:18px"><button class="rec" type="submit" id="jbtn">Join class</button></div>
-    <p class="hint" style="margin-top:14px">Use the same device and browser each time so your videos stay linked to you.</p>
-  </form>
-  <form class="card" id="tform-auth" novalidate>
-    <h1>I'm the teacher</h1>
-    <p class="hint">Sign in to create classes, post topics and open the wall for sharing.</p>
-    <label for="temail">Email</label>
-    <input id="temail" type="email" autocomplete="email">
-    <label for="tpass">Password</label>
-    <input id="tpass" type="password" autocomplete="current-password" minlength="8">
-    <div class="msg" id="tmsg" role="status"></div>
-    <div class="acts" style="margin-top:18px">
-      <button type="submit" id="tin">Sign in</button>
-      <button type="button" class="ghost" id="tup">Create teacher account</button>
+<section id="v-home" hidden>
+  <div class="hero">
+    <div class="hero-copy">
+      <p class="kicker">Class video responses</p>
+      <h1>Say it on camera.<br><span>See what your class made.</span></h1>
+      <p class="lede">Make your video in Canva, drop the link here, and once your teacher opens the wall you can watch your classmates' videos and cheer them on.</p>
     </div>
-  </form>
-</div></section>
+    <form class="print" id="joinform" novalidate>
+      <div class="print-inner">
+        <div class="dotrec"><i></i>JOIN YOUR CLASS</div>
+        <label for="jcode">Class code</label>
+        <input id="jcode" class="codein" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Apple3">
+        <label for="jname">Your name</label>
+        <input id="jname" maxlength="80" autocomplete="name" placeholder="First and last name">
+        <div class="msg" id="jmsg" role="status"></div>
+        <button class="rec big" type="submit" id="jbtn">Join class</button>
+      </div>
+      <p class="caption">Use the same device and browser each time so your videos stay yours.</p>
+    </form>
+  </div>
+
+  <ol class="snaps" aria-label="How it works">
+    <li style="--r:-2deg"><span class="em" aria-hidden="true">🎬</span><b>Make it</b><small>Record your response in Canva, or on your phone.</small></li>
+    <li style="--r:1.5deg"><span class="em" aria-hidden="true">🔗</span><b>Post it</b><small>Share it as "Anyone with the link" and paste the link.</small></li>
+    <li style="--r:-1deg"><span class="em" aria-hidden="true">👏</span><b>Cheer them on</b><small>When the wall opens, watch classmates and add stickers.</small></li>
+  </ol>
+
+  <footer class="teacherbar" id="teacherbox">
+    <details>
+      <summary>Teacher? <u>Sign in here</u></summary>
+      <form id="tform-auth" novalidate>
+        <div class="trow2">
+          <div><label for="temail">Email</label><input id="temail" type="email" autocomplete="email"></div>
+          <div><label for="tpass">Password</label><input id="tpass" type="password" autocomplete="current-password" minlength="8"></div>
+        </div>
+        <div class="msg" id="tmsg" role="status"></div>
+        <div class="acts">
+          <button type="submit" id="tin">Sign in</button>
+          <button type="button" class="ghost" id="tup">Create teacher account</button>
+        </div>
+      </form>
+    </details>
+  </footer>
+</section>
 
 <!-- Student: post a video -->
 <section class="band" id="v-submit" hidden><div class="wrap grid2">

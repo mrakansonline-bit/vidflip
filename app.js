@@ -54,7 +54,7 @@ function show(v) {
   if (!allowed.includes(v)) v = allowed[0];
   const sec = v === 'join' ? 'home' : v;
   for (const s of VIEWS) $('#v-' + s).hidden = s !== sec;
-  $('#tform-auth').hidden = role === 'student';
+  $('#teacherbox').hidden = role === 'student';
   for (const a of $$('nav a')) a.dataset.v === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   $('#v-board').classList.toggle('feed', v === 'board' && isMobile() && boardItems().items.length > 0);
   if (v === 'board') observeFeed();
