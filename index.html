@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Josefin+Sans:wght@600;700&family=Caveat:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261207e">
+<script>try{if(localStorage.getItem("vf-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=20261207f">
 </head>
 <body>
 <header>
@@ -20,6 +21,7 @@
       <select id="classpick" aria-label="Class" hidden></select>
       <button class="ghost small" id="joinmore" hidden>Join another class</button>
       <button class="ghost small" id="signout" hidden>Sign out</button>
+      <button type="button" class="themebtn" id="themebtn" aria-label="Switch to light mode">☀️ Light</button>
     </div>
   </div>
   <nav id="nav" hidden></nav>
@@ -253,6 +255,8 @@
       </div>
       <div class="grid2" style="margin-top:28px">
         <div class="card"><h2 style="font-size:26px">Submissions</h2><div id="tlist"></div></div>
+        <div class="card" id="safetycard" style="margin-top:20px"><h2 style="font-size:26px">Comment safety</h2>
+          <p class="hint">Every comment is checked for unkind or inappropriate words before anyone sees it. A student who tries one is put on hold: their next comments wait for your OK until you clear them.</p><div id="safety"></div></div>
         <div class="card" id="partcard" style="margin-top:20px"><div class="row" style="align-items:center;margin:0"><h2 style="font-size:26px">Participation</h2><button type="button" class="ghost small" id="partcsv">Download for grading (CSV)</button></div>
           <p class="hint">Who posted, what they watched, and every sticker they gave, for the topic picked above. Tap a student to see each sticker and who it went to.</p><div id="part"></div></div>
         <div>
@@ -288,6 +292,6 @@
 <dialog id="dlg"><h3 style="font-size:20px" id="dtext">Are you sure?</h3><p class="hint" id="dsub"></p>
 <div class="acts"><button class="rec" id="dyes">Delete</button><button class="ghost" id="dno">Cancel</button></div></dialog>
 
-<script type="module" src="app.js?v=20261207e"></script>
+<script type="module" src="app.js?v=20261207f"></script>
 </body>
 </html>

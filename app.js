@@ -9,7 +9,7 @@ const STICKERS = ['👏', '🔥', '💯', '⭐', '❤️', '🙌', '😂', '💡
 const store = { get(k) { try { return localStorage.getItem(k) } catch { return null } }, set(k, v) { try { localStorage.setItem(k, v) } catch { } } };
 
 let sb = null, session = null, uid = null, role = null, isTeacher = false;
-let classes = [], classId = null, myNames = {}, topics = [], subs = [], reactions = [], reviews = {}, roster = [], views = [];
+let classes = [], classId = null, myNames = {}, topics = [], subs = [], reactions = [], reviews = {}, roster = [], views = [], comments = [], holds = [];
 let mode = 'link', file = null, busy = false, joining = false;
 const urlCache = new Map(); // storage path -> {url, exp}
 
@@ -144,7 +144,9 @@ async function loadClass() {
     if (ids.length) {
       const r = await sb.from('reactions').select('submission_id,user_id,emoji,created_at').in('submission_id', ids);
       reactions = r.data || [];
-    }
+      const cm = await sb.from('comments').select('*').in('submission_id', ids).order('created_at', { ascending: true }).limit(5000);
+      comments = (cm.data || []).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    } else comments = [];
     if (role === 'teacher') {
       reviews = {};
       if (ids.length) {
@@ -155,6 +157,8 @@ async function loadClass() {
       roster = m.data || [];
       const w = await sb.from('views').select('*').eq('class_id', classId).order('started_at', { ascending: false }).limit(5000);
       views = w.data || [];
+      const h = await sb.from('comment_holds').select('*').eq('class_id', classId);
+      holds = h.data || [];
     }
     await signedUrls(subs.filter(x => x.kind === 'file').map(x => x.storage_path));
     setStatus(role === 'teacher' ? 'Signed in as the teacher' : `Signed in as ${myNames[classId] || 'a student'}`);
@@ -175,7 +179,7 @@ function screen(it, big) {
   if (!ok) return '<div class="screen"><small style="color:#bbb">Link unavailable</small></div>';
   const emb = it.kind === 'canva' ? canvaEmbed(it.url) : null;
   const open = `<a class="open" href="${esc(emb ? emb.replace('?embed', '') : it.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`;
-  if (emb) return `<div class="screen" data-embed="${esc(emb)}">${open}<button type="button" class="play" data-play aria-label="Play ${esc(it.title)}"><span class="tri"></span><small>Play Canva video</small></button></div>`;
+  if (emb) return `<div class="screen" data-embed="${esc(emb)}">${open}<button type="button" class="play" data-play aria-label="Play ${esc(it.title)}"><span class="tri"></span><small>Play video</small></button></div>`;
   return `<div class="screen"><a class="play" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer"><span class="tri"></span><small>${it.kind === 'canva' ? 'Watch on Canva' : 'Open video'} · ${esc(hostOf(it.url))}</small></a></div>`;
 }
 
@@ -227,6 +231,31 @@ function patch(box, rows, emptyHtml) {
   for (const c of old.values()) c.remove();
 }
 
+// ---------- comments (140 characters, checked by the database) ----------
+const CMAX = 140;
+function cmLine(c) {
+  const mine = c.user_id === uid;
+  const tag = c.status === 'held' ? ' <em class="cm-tag">waiting for your teacher</em>' : c.status === 'blocked' ? ' <em class="cm-tag bad">not posted</em>' : c.status === 'hidden' ? ' <em class="cm-tag">hidden by your teacher</em>' : '';
+  return `<p class="${c.status !== 'visible' ? 'cm-dim' : ''}"><b>${esc(mine && role === 'student' ? 'You' : c.name || 'Student')}</b> ${esc(c.body)}${tag}</p>`;
+}
+function renderComments(el, open) {
+  const id = el.dataset.k;
+  let box = el.querySelector('.cm');
+  if (!box) { box = document.createElement('div'); box.className = 'cm'; box.innerHTML = '<div class="cm-list"></div>'; el.appendChild(box) }
+  const list = comments.filter(c => c.submission_id === id && (c.status === 'visible' || c.user_id === uid || role === 'teacher'));
+  const shown = role === 'teacher' ? list.filter(c => c.status === 'visible') : list;
+  setHtml(box.querySelector('.cm-list'), shown.length ? shown.map(cmLine).join('') : (open ? '<p class="cm-none">No comments yet. Be the first to say something kind.</p>' : ''));
+  let f = box.querySelector('.cm-form');
+  if (open && !f) {
+    box.insertAdjacentHTML('beforeend', `<form class="cm-form" novalidate><input maxlength="${CMAX}" aria-label="Add a comment" placeholder="Say something kind…" autocomplete="off"><span class="cm-n">${CMAX}</span><button type="submit" class="small">Post</button><div class="cm-msg" aria-live="polite"></div></form>`);
+  } else if (!open && f) f.remove();
+  box.hidden = !open && !shown.length;
+  const n = comments.filter(c => c.submission_id === id && c.status === 'visible').length;
+  let tg = el.querySelector('.cm-toggle');
+  if (!tg) { el.insertAdjacentHTML('beforeend', '<button type="button" class="cm-toggle" aria-label="Comments"></button>'); tg = el.querySelector('.cm-toggle') }
+  tg.hidden = box.hidden; tg.innerHTML = `💬<small>${n || ''}</small>`;
+}
+
 let justPosted = null; // { title, kind, url } right after a student posts
 function postedCard() {
   if (!justPosted || role !== 'student') return '';
@@ -271,6 +300,7 @@ function renderBoard() {
   const emptyMsg = (role !== 'teacher' && lock) ? '' : `<div class="empty" style="grid-column:1/-1">${t ? 'No videos for this topic yet.' : 'No topics yet.'}</div>`;
   patch($('#wall'), items.map(it => ({ key: it.id, html: `<article class="tile" style="--r:${tilt(it.id)}deg">${screen(it)}<div class="meta"><b>${esc(it.title)}</b><span>${esc(it.name)} · ${esc(fmtTime(it.created_at))}</span><button type="button" class="expand" data-expand>▶ Watch full screen</button>${it.on_wall ? '' : `<span class="flag soft">${role === 'teacher' ? 'Kept off the class wall' : 'Your teacher kept this one off the class wall'}</span>`}</div><div class="stk"></div></article>` })), emptyMsg);
   for (const el of $$('#wall .tile')) el.querySelector('.stk').innerHTML = unlocked && subs.find(x => x.id === el.dataset.k)?.on_wall ? stickerHtml(el.dataset.k) : '';
+  for (const el of $$('#wall .tile')) renderComments(el, unlocked && subs.find(x => x.id === el.dataset.k)?.on_wall);
   $('#watchnote').hidden = role !== 'student';
   $('#watchall').hidden = items.length < 2;
   if (!$('#v-board').hidden) { setFeed(feedOn() && items.length > 0); observeFeed() }
@@ -303,6 +333,7 @@ function renderTeacher() {
     <div>${it.wall_request === 'private' ? '<span class="flag">Student would rather it not be shared</span> ' : it.wall_request === 'share' ? '<span class="flag soft">Student would like it shared</span> ' : ''}<span class="pill ${it.on_wall ? 'on' : 'closed'}">${it.on_wall ? 'On the class wall' : 'Kept off the class wall'}</span></div>
     ${it.kind !== 'file' ? `<div class="hint" style="overflow-wrap:anywhere"><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.url)}</a></div>` : ''}
     ${stickerSummary(it.id)}
+    ${teacherComments(it.id)}
     <label for="n-${esc(it.id)}">Private note</label><textarea id="n-${esc(it.id)}" data-note="${esc(it.id)}" placeholder="Feedback or a grade, only you see this">${esc(r.note || '')}</textarea>
     <div class="acts"><label class="check"><input type="checkbox" data-rev="${esc(it.id)}" ${r.reviewed ? 'checked' : ''}>Reviewed</label>
     <button class="small ${it.on_wall ? 'ghost' : ''}" data-wall="${esc(it.id)}">${it.on_wall ? 'Keep off class wall' : 'Include on class wall'}</button>
@@ -315,9 +346,10 @@ function renderTeacher() {
     return `<div><span><b>${esc(t.title)}</b><br><span class="pill ${t.open ? 'on' : 'closed'}">Posting ${t.open ? 'open' : 'closed'}</span> <span class="pill ${t.shared ? 'on' : ''}">Sharing ${t.shared ? 'on' : 'off'}</span><br><span class="hint">${n} video${n === 1 ? '' : 's'}${(() => { const p = subs.filter(i => i.topic_id === t.id && i.wall_request === 'private' && i.on_wall).length; return p ? ` · <b style="color:#ffab9e">${p} asked not to be shared</b>` : '' })()}</span></span>
     <span class="acts" style="margin:0"><button class="small ${t.shared ? 'ghost' : 'rec'}" data-share="${esc(t.id)}">${t.shared ? 'Stop sharing' : 'Open for sharing'}</button><button class="ghost small" data-toggle="${esc(t.id)}">${t.open ? 'Close posting' : 'Reopen posting'}</button><button class="ghost small" data-deltopic="${esc(t.id)}">Delete</button></span></div>`;
   }).join('') : '<p class="hint">No topics yet. Add one above.</p>';
-  $('#roster').innerHTML = roster.length ? roster.map(m => `<div><span>${esc(m.name)}<br><span class="hint">Joined ${esc(fmtTime(m.joined_at))}</span></span><button class="ghost small" data-kick="${esc(m.user_id)}">Remove</button></div>`).join('')
+  $('#roster').innerHTML = roster.length ? roster.map(m => `<div><span>${esc(m.name)}<br><span class="hint">Joined ${esc(fmtTime(m.joined_at))}</span></span><span class="acts" style="margin:0">${holds.some(h => h.user_id === m.user_id && h.held) ? `<button class="small" data-hold="0" data-u="${esc(m.user_id)}">Allow comments</button>` : `<button class="ghost small" data-hold="1" data-u="${esc(m.user_id)}">Hold comments</button>`}<button class="ghost small" data-kick="${esc(m.user_id)}">Remove</button></span></div>`).join('')
     : `<p class="hint">No students yet. Share the code <span class="code">${esc(c.code)}</span>.</p>`;
   renderParticipation(items);
+  renderSafety();
 }
 
 // ---------- class channel: play every included video in order, looping (teacher) ----------
@@ -401,6 +433,26 @@ document.addEventListener('keydown', e => {
 document.addEventListener('visibilitychange', async () => { if (!$('#channel').hidden && document.visibilityState === 'visible' && (!ch.lock || ch.lock.released)) { try { ch.lock = await navigator.wakeLock?.request('screen') } catch { } } });
 
 // ---------- participation (teacher view) ----------
+function teacherComments(subId) {
+  const cs = comments.filter(c => c.submission_id === subId);
+  if (!cs.length) return '<div class="hint">Comments: none yet</div>';
+  const label = { visible: '', held: '<span class="flag soft">Held for you</span>', blocked: '<span class="flag">Blocked by the filter</span>', hidden: '<span class="flag soft">Hidden</span>' };
+  return `<details class="tcm"${cs.some(c => c.status === 'held' || c.status === 'blocked') ? ' open' : ''}><summary>Comments (${cs.filter(c => c.status === 'visible').length} showing${cs.length > cs.filter(c => c.status === 'visible').length ? `, ${cs.length - cs.filter(c => c.status === 'visible').length} not showing` : ''})</summary>
+    ${cs.map(c => `<div class="tcm-row ${c.status}"><div><b>${esc(c.name || 'Student')}</b> ${esc(c.body)} ${label[c.status] || ''}${c.matched ? ` <span class="hint">matched "${esc(c.matched)}"</span>` : ''}<br><span class="hint">${esc(fmtTime(c.created_at))}</span></div>
+      <span class="acts" style="margin:0">${c.status === 'visible' ? `<button class="ghost small" data-cmset="hidden" data-cm="${esc(c.id)}">Hide</button>` : `<button class="small" data-cmset="visible" data-cm="${esc(c.id)}">${c.status === 'blocked' ? 'Allow anyway' : c.status === 'held' ? 'Approve' : 'Show'}</button>`}<button class="ghost small" data-cmdel="${esc(c.id)}">Delete</button></span></div>`).join('')}</details>`;
+}
+function renderSafety() {
+  const flagged = holds.filter(h => h.held);
+  const pending = comments.filter(c => c.status === 'held').length;
+  setHtml($('#safety'), flagged.length || pending
+    ? `${flagged.map(h => { const tries = comments.filter(c => c.user_id === h.user_id && c.status === 'blocked'); const waiting = comments.filter(c => c.user_id === h.user_id && c.status === 'held').length;
+        return `<div class="flagrow"><div><b>${esc(nameOf(h.user_id))}</b> <span class="flag">Comments on hold</span><br>
+          <span class="hint">${h.strikes ? `${h.strikes} blocked comment${h.strikes === 1 ? '' : 's'}` : 'Held by you'}${waiting ? ` · ${waiting} waiting for approval` : ''}</span>
+          ${tries.slice(-3).map(c => `<div class="hint">Tried: "${esc(c.body)}" <span>(matched "${esc(c.matched || '')}")</span></div>`).join('')}</div>
+          <button class="small" data-hold="0" data-u="${esc(h.user_id)}">Clear for posting</button></div>` }).join('')}
+       ${pending && !flagged.length ? `<p class="hint">${pending} comment${pending === 1 ? '' : 's'} waiting for approval below.</p>` : ''}`
+    : '<p class="hint">All clear. No students are on hold.</p>');
+}
 const nameOf = id => roster.find(m => m.user_id === id)?.name || (id === uid ? 'You (teacher)' : 'Removed student');
 function stickerSummary(subId) {
   const rs = reactions.filter(r => r.submission_id === subId);
@@ -419,27 +471,30 @@ function participation(items) {
     const got = rs.filter(r => mine.some(i => i.id === r.submission_id) && r.user_id !== m.user_id);
     return { m, posted: mine.length, watched: new Set(myViews.map(v => v.submission_id)).size,
       secs: myViews.reduce((a, v) => a + (v.watched_seconds || 0), 0), given, got,
+      said: comments.filter(c => c.user_id === m.user_id && ids.has(c.submission_id) && c.status === 'visible').length,
+      tried: comments.filter(c => c.user_id === m.user_id && ids.has(c.submission_id) && c.status === 'blocked').length,
       people: new Set(given.map(r => subs.find(s => s.id === r.submission_id)?.user_id).filter(x => x && x !== m.user_id)).size };
   }).sort((a, b) => a.m.name.localeCompare(b.m.name));
 }
 function renderParticipation(items) {
   const rows = participation(items);
   setHtml($('#part'), rows.length ? `<div class="ptable" role="table">
-    <div class="ph" role="row"><span>Student</span><span>Posted</span><span>Videos watched</span><span>Watch time</span><span>Stickers given</span><span>Stickers received</span></div>
+    <div class="ph" role="row"><span>Student</span><span>Posted</span><span>Videos watched</span><span>Watch time</span><span>Stickers given</span><span>Stickers received</span><span>Comments</span></div>
     ${rows.map(r => {
       const detail = r.given.length ? r.given.slice().sort((a, b) => (a.created_at || '').localeCompare(b.created_at || '')).map(g => {
         const s = subs.find(x => x.id === g.submission_id);
         return `<li>${g.emoji} to <b>${esc(s ? nameOf(s.user_id) : '?')}</b> on "${esc(s?.title || '')}"${g.created_at ? ` <span class="hint">${esc(fmtTime(g.created_at))}</span>` : ''}</li>`;
       }).join('') : '<li class="hint">No stickers given yet.</li>';
-      return `<details class="prow"><summary role="row"><span><b>${esc(r.m.name)}</b></span><span>${r.posted ? '✓ ' + r.posted : '<span class="flag">not yet</span>'}</span><span>${r.watched} of ${items.filter(i => i.on_wall && i.user_id !== r.m.user_id).length}</span><span>${mmss(r.secs)}</span><span>${r.given.length}${r.people ? ` <span class="hint">to ${r.people} classmate${r.people === 1 ? '' : 's'}</span>` : ''}</span><span>${r.got.length}</span></summary><ul>${detail}</ul></details>`;
+      return `<details class="prow"><summary role="row"><span><b>${esc(r.m.name)}</b></span><span>${r.posted ? '✓ ' + r.posted : '<span class="flag">not yet</span>'}</span><span>${r.watched} of ${items.filter(i => i.on_wall && i.user_id !== r.m.user_id).length}</span><span>${mmss(r.secs)}</span><span>${r.given.length}${r.people ? ` <span class="hint">to ${r.people} classmate${r.people === 1 ? '' : 's'}</span>` : ''}</span><span>${r.got.length}</span><span>${r.said}${r.tried ? ` <span class="flag">${r.tried} blocked</span>` : ''}</span></summary><ul>${detail}</ul></details>`;
     }).join('')}</div>` : '<p class="hint">No students yet.</p>');
 }
 function participationCsv() {
   const tid = $('#ttopic').value, items = subs.filter(it => !tid || it.topic_id === tid);
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const lines = [['Student', 'Videos posted', 'Classmate videos watched', 'Watch time (seconds)', 'Stickers given', 'Classmates given stickers', 'Stickers received', 'Sticker detail'].map(q).join(',')];
-  for (const r of participation(items)) lines.push([r.m.name, r.posted, r.watched, Math.round(r.secs), r.given.length, r.people, r.got.length,
-    r.given.map(g => { const s = subs.find(x => x.id === g.submission_id); return `${g.emoji} to ${s ? nameOf(s.user_id) : '?'} (${s?.title || ''})` }).join('; ')].map(q).join(','));
+  const lines = [['Student', 'Videos posted', 'Classmate videos watched', 'Watch time (seconds)', 'Stickers given', 'Classmates given stickers', 'Stickers received', 'Comments posted', 'Comments blocked', 'Sticker detail', 'Comments'].map(q).join(',')];
+  for (const r of participation(items)) lines.push([r.m.name, r.posted, r.watched, Math.round(r.secs), r.given.length, r.people, r.got.length, r.said, r.tried,
+    r.given.map(g => { const s = subs.find(x => x.id === g.submission_id); return `${g.emoji} to ${s ? nameOf(s.user_id) : '?'} (${s?.title || ''})` }).join('; '),
+    comments.filter(c => c.user_id === r.m.user_id && items.some(i => i.id === c.submission_id)).map(c => `[${c.status}] ${c.body}`).join(' | ')].map(q).join(','));
   const c = curClass(), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
   a.download = `${(c?.name || 'class').replace(/[^\w -]/g, '')} participation${tid ? ' - ' + topicName(tid).replace(/[^\w -]/g, '') : ''}.csv`;
@@ -628,7 +683,7 @@ function unloadEmbed(sc) {
   sc.querySelector('iframe')?.remove();
   const t = tracks.get(subOf(sc));
   if (t?.openAt) { canvaTime(t); t.openAt = null; t.how = 'scrolled'; t.dirty = true; flush(t) }
-  if (!sc.querySelector('[data-play]')) sc.insertAdjacentHTML('beforeend', '<button type="button" class="play" data-play aria-label="Play video"><span class="tri"></span><small>Play Canva video</small></button>');
+  if (!sc.querySelector('[data-play]')) sc.insertAdjacentHTML('beforeend', '<button type="button" class="play" data-play aria-label="Play video"><span class="tri"></span><small>Play video</small></button>');
 }
 
 // ---------- student: join and post ----------
@@ -769,8 +824,72 @@ function confirmBox(title, sub, fn, yes = 'Delete') { $('#dtext').textContent = 
 $('#dno').onclick = () => { confirmFn = null; $('#dlg').close() };
 $('#dyes').onclick = async () => { const f = confirmFn; confirmFn = null; $('#dlg').close(); if (f) { try { await f() } catch (e) { setStatus('That did not work. Try again.') } await loadClass() } };
 
+// ---------- light / dark look (remembered on this device) ----------
+function paintTheme() {
+  const light = document.documentElement.dataset.theme === 'light', b = $('#themebtn');
+  b.textContent = light ? '🌙 Dark' : '☀️ Light'; b.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', light ? '#fffaf1' : '#241a13');
+}
+$('#themebtn').onclick = () => {
+  const light = document.documentElement.dataset.theme !== 'light';
+  if (light) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('vf-theme', light ? 'light' : 'dark') } catch { }
+  paintTheme();
+};
+paintTheme();
+
+document.addEventListener('input', e => {
+  const i = e.target.closest('.cm-form input'); if (!i) return;
+  const left = CMAX - i.value.length, n = i.parentElement.querySelector('.cm-n');
+  n.textContent = left; n.classList.toggle('low', left <= 20);
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.cm-form'); if (!f) return;
+  e.preventDefault();
+  const i = f.querySelector('input'), b = f.querySelector('button'), m = f.querySelector('.cm-msg');
+  const body = i.value.trim(), id = f.closest('[data-k]')?.dataset.k;
+  if (!body || !id || b.disabled) return;
+  if (body.length > CMAX) { m.textContent = `Keep it to ${CMAX} characters.`; m.className = 'cm-msg err'; return }
+  b.disabled = true; m.textContent = ''; m.className = 'cm-msg';
+  try {
+    const { data, error } = await sb.from('comments').insert({ submission_id: id, body }).select().single();
+    if (error) throw new Error(/row-level|policy/i.test(error.message) ? 'Comments open once the wall is unlocked for you.' : error.message);
+    comments.push(data); i.value = ''; f.querySelector('.cm-n').textContent = CMAX;
+    if (data.status === 'blocked') { m.textContent = "That wasn't posted. Keep comments kind. Your teacher can see what was written."; m.className = 'cm-msg err' }
+    else if (data.status === 'held') { m.textContent = 'Sent to your teacher to check before classmates see it.'; m.className = 'cm-msg ok' }
+    else { m.textContent = 'Posted!'; m.className = 'cm-msg ok'; setTimeout(() => { if (m.textContent === 'Posted!') m.textContent = '' }, 2500) }
+    renderBoard(); if (role === 'teacher') renderTeacher();
+  } catch (err) { m.textContent = err.message || 'Could not post that. Try again.'; m.className = 'cm-msg err' }
+  finally { b.disabled = false }
+});
 document.addEventListener('click', async e => {
+  const ct = e.target.closest('.cm-toggle');
+  if (ct) { const t = ct.closest('.tile'); t.classList.toggle('cm-open'); if (t.classList.contains('cm-open')) t.querySelector('.cm-form input')?.focus({ preventScroll: true }); return }
   if (e.target.closest('#partcsv')) { participationCsv(); return }
+  const cmset = e.target.closest('[data-cmset]');
+  if (cmset) {
+    const { error } = await sb.from('comments').update({ status: cmset.dataset.cmset }).eq('id', cmset.dataset.cm);
+    if (error) return setStatus('Could not change that comment.');
+    const c = comments.find(x => x.id === cmset.dataset.cm); if (c) c.status = cmset.dataset.cmset;
+    renderTeacher(); renderBoard(); return;
+  }
+  const cmdel = e.target.closest('[data-cmdel]');
+  if (cmdel) {
+    const { error } = await sb.from('comments').delete().eq('id', cmdel.dataset.cmdel);
+    if (error) return setStatus('Could not delete that comment.');
+    comments = comments.filter(x => x.id !== cmdel.dataset.cmdel); renderTeacher(); renderBoard(); return;
+  }
+  const hold = e.target.closest('[data-hold]');
+  if (hold) {
+    const on = hold.dataset.hold === '1', u = hold.dataset.u;
+    hold.disabled = true;
+    const { error } = await sb.rpc('set_comment_hold', { cid: classId, uid: u, hold: on });
+    hold.disabled = false;
+    if (error) return setStatus('Could not change that student’s comment setting.');
+    const h = holds.find(x => x.user_id === u); if (h) h.held = on; else holds.push({ class_id: classId, user_id: u, held: on, strikes: 0 });
+    if (!on) for (const c of comments) if (c.user_id === u && c.status === 'held') c.status = 'visible';
+    renderTeacher(); renderBoard(); return;
+  }
   if (e.target.closest('[data-postok]')) { justPosted = null; feedPref = null; renderBoard(); route(); return }
   const play = e.target.closest('[data-play]');
   if (play) { loadEmbed(play.closest('.screen')); return }
@@ -888,7 +1007,7 @@ async function boot() {
   const { data } = await sb.auth.getSession();
   session = data.session; uid = session?.user?.id || null;
   role = !session ? null : session.user.is_anonymous ? 'student' : 'teacher';
-  classes = []; topics = []; subs = []; reactions = []; reviews = {}; roster = []; classId = null;
+  classes = []; topics = []; subs = []; reactions = []; reviews = {}; roster = []; comments = []; holds = []; classId = null;
   if (role === 'teacher') {
     const { data: ok } = await sb.rpc('claim_first_teacher');
     isTeacher = !!ok;
