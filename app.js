@@ -41,9 +41,9 @@ function canvaEmbed(u) {
 function isCanvaEditLink(u) { try { const x = new URL(u); return isCanva(u) && /\/edit\/?$/.test(x.pathname) } catch { return false } }
 
 // ---------- views ----------
-const VIEWS = ['setup', 'home', 'submit', 'board', 'teacher'];
+const VIEWS = ['setup', 'home', 'submit', 'board', 'teacher', 'guide'];
 function tabsFor() {
-  if (role === 'student') return [['submit', 'Post a video'], ['board', 'Class wall']];
+  if (role === 'student') return [['submit', 'Post a video'], ['board', 'Class wall'], ['guide', 'How to post']];
   if (role === 'teacher') return [['teacher', 'Teacher'], ['board', 'Class wall']];
   return [];
 }
@@ -51,7 +51,10 @@ function show(v) {
   let allowed = role ? tabsFor().map(t => t[0]) : ['home'];
   if (role === 'student') allowed = classes.length ? [...allowed, 'join'] : ['join'];
   if (!sb) allowed = ['setup'];
+  else allowed.push('guide');
   if (!allowed.includes(v)) v = allowed[0];
+  if (v !== 'guide') $$('.howto').forEach(x => x.pause());
+  $('#guideback').href = role === 'student' && classes.length ? '#submit' : role === 'teacher' ? '#teacher' : '#';
   const sec = v === 'join' ? 'home' : v;
   for (const s of VIEWS) $('#v-' + s).hidden = s !== sec;
   $('#teacherbox').hidden = role === 'student';

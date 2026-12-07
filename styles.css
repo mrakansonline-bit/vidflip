@@ -165,3 +165,38 @@ details.an summary{cursor:pointer;font-weight:600;font-size:15px}
 @media(max-width:560px){.trow2{grid-template-columns:1fr}}
 .teacherbar label{margin-top:8px}
 .codein::placeholder{color:#4a3a2d}
+
+/* ---------- How-to video and student guide ---------- */
+.phone{background:#0b0806;border:10px solid #2c2119;border-radius:34px;box-shadow:0 24px 50px #000b,inset 0 0 0 1px #4a3a2d;overflow:hidden;aspect-ratio:9/16;width:min(100%,300px);justify-self:center}
+.phone.sm{width:130px;border-width:6px;border-radius:20px;flex:none}
+.howto{display:block;width:100%;height:100%;object-fit:cover;background:#000}
+.watchhow{max-width:1100px;margin:clamp(48px,8vw,88px) auto 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,5vw,56px);align-items:center}
+.watchhow h2{font:600 clamp(36px,5vw,52px)/1 Caveat,cursive;color:var(--paper)}
+.watchhow .btn{margin-top:22px}
+@media(max-width:720px){.watchhow{grid-template-columns:minmax(0,1fr);text-align:center}.watchhow .lede{margin-inline:auto}}
+.helpcard{display:flex;gap:16px;align-items:center}
+.guide{max-width:900px}
+.guide .back{color:var(--mute);text-decoration:none;font-weight:600;display:inline-flex;min-height:44px;align-items:center}
+.guide-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,5vw,48px);align-items:start;margin-top:8px}
+@media(max-width:720px){.guide-head{grid-template-columns:minmax(0,1fr)}}
+.guide h1{font:600 clamp(40px,6vw,60px)/1 Caveat,cursive;color:var(--paper)}
+.guide-head h3{font-size:18px;margin:24px 0 6px}
+.guide ul,.guide ol{padding-left:22px}
+.guide li{margin:6px 0}
+.gsteps{list-style:none;padding:0!important;margin:40px 0 0;counter-reset:st;display:grid;gap:18px}
+.gsteps>li{counter-increment:st;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,26px) clamp(18px,3vw,26px) clamp(18px,3vw,26px) 76px;position:relative;margin:0}
+.gsteps>li::before{content:counter(st);position:absolute;left:20px;top:20px;width:40px;height:40px;border-radius:50%;background:var(--rec);color:#fff;font:700 20px/40px 'Josefin Sans',sans-serif;text-align:center}
+.gsteps>li:nth-child(2)::before{background:#f08a24}.gsteps>li:nth-child(3)::before{background:#d9a514;color:#2a2018}.gsteps>li:nth-child(4)::before{background:#5fa35a}.gsteps>li:nth-child(5)::before{background:#3d7fc1}
+.gsteps h2{font-size:24px;margin:6px 0 8px}
+.gsteps p{margin:8px 0}
+.gh2{font-size:26px;margin:44px 0 14px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
+.fix{width:100%;border-collapse:collapse;font-size:15px}
+.fix th,.fix td{text-align:left;padding:12px 14px;border-top:1px solid var(--line);vertical-align:top}
+.fix thead th{border-top:0;background:#1a140f;color:var(--mute);font-weight:600}
+.fix td:first-child{font-weight:600;width:38%}
+.checklist{list-style:none;padding:0!important}
+.checklist label{display:flex;gap:12px;align-items:center;margin:0;font-weight:500;min-height:44px;cursor:pointer}
+.checklist input{width:22px;height:22px;min-height:0;accent-color:var(--ok)}
+.guide-head .phone,.watchhow .phone{width:280px}
+@media(max-width:720px){.guide-head .phone,.watchhow .phone{width:min(100%,260px)}}
