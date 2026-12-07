@@ -106,20 +106,29 @@ dialog::backdrop{background:#000a}
 .setup code{background:#1a140f;padding:2px 6px;border-radius:6px}
 .feedbar{display:none}
 
-/* Mobile: full-screen swipe feed, one video per screen */
-@media(max-width:700px){
- #v-board.feed .wall{position:fixed;inset:0;z-index:40;margin:0;display:block;overflow-y:auto;scroll-snap-type:y mandatory;background:#000;overscroll-behavior:contain}
- #v-board.feed .tile{height:100svh;scroll-snap-align:start;scroll-snap-stop:always;padding:0;border-radius:0;transform:none;background:#000;position:relative;box-shadow:none;display:block}
- #v-board.feed .screen{position:absolute;inset:56px 0 150px;aspect-ratio:auto;height:auto}
- #v-board.feed .meta{position:absolute;left:0;right:80px;bottom:24px;padding:16px;color:#fff;text-shadow:0 1px 4px #000}
- #v-board.feed .meta span{color:#ddd}
- #v-board.feed .stk{position:absolute;right:8px;bottom:20px;flex-direction:column;flex-wrap:nowrap;padding:0;max-height:calc(100svh - 230px);overflow-y:auto}
- #v-board.feed .stk button{background:#0008;border-color:#fff4;color:#fff;flex-direction:column;min-width:54px;padding:6px;font-size:22px}
- #v-board.feed .stk button[aria-pressed=true]{background:#f5c33bcc;color:#2a2018}
- #v-board.feed .feedbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:41;padding:8px 10px;gap:8px;align-items:center;background:linear-gradient(#000e,#0000)}
- #v-board.feed .feedbar select{flex:1;background:#000a;color:#fff;border-color:#fff4}
- #v-board.feed .feedbar .btn{background:#000a;color:#fff;border:1.5px solid #fff4;min-height:40px;padding:6px 12px}
-}
+/* Feed: one video per screen, swipe on phones, wheel/arrows/buttons on computers */
+#v-board.feed .wall{position:fixed;inset:0;z-index:40;margin:0;display:block;overflow-y:auto;scroll-snap-type:y mandatory;background:#000;overscroll-behavior:contain;scrollbar-width:none}
+#v-board.feed .wall::-webkit-scrollbar{display:none}
+#v-board.feed .tile{height:100vh;height:100svh;scroll-snap-align:start;scroll-snap-stop:always;padding:0;border-radius:0;transform:none;background:#000;position:relative;box-shadow:none;display:block;content-visibility:visible}
+#v-board.feed .screen{position:absolute;top:60px;bottom:140px;left:max(0px,calc(50% - 520px));right:max(0px,calc(50% - 520px));aspect-ratio:auto;height:auto}
+#v-board.feed .meta{position:absolute;left:max(0px,calc(50% - 520px));right:90px;bottom:28px;padding:16px;color:#fff;text-shadow:0 1px 4px #000}
+#v-board.feed .meta span{color:#ddd}
+#v-board.feed .meta .expand{display:none}
+#v-board.feed .stk{position:absolute;right:max(8px,calc(50% - 610px));bottom:20px;flex-direction:column;flex-wrap:nowrap;padding:0;max-height:calc(100svh - 230px);overflow-y:auto}
+#v-board.feed .stk button{background:#0008;border-color:#fff4;color:#fff;flex-direction:column;min-width:54px;padding:6px;font-size:22px}
+#v-board.feed .stk button[aria-pressed=true]{background:#f5c33bcc;color:#2a2018}
+#v-board.feed .feedbar{display:flex;position:fixed;top:0;left:0;right:0;z-index:41;padding:8px 10px;gap:8px;align-items:center;background:linear-gradient(#000e,#0000)}
+#v-board.feed .feedbar select{flex:1;max-width:420px;background:#000a;color:#fff;border-color:#fff4}
+#v-board.feed .feedbar .btn,#v-board.feed .feedbar button{background:#000a;color:#fff;border:1.5px solid #fff4;min-height:40px;padding:6px 12px}
+.feedbar .count{color:#ddd;font:600 14px Inter,sans-serif;margin-left:auto;white-space:nowrap}
+.feednav{display:none}
+#v-board.feed .feednav{display:flex;flex-direction:column;gap:10px;position:fixed;left:max(10px,calc(50% - 600px));top:50%;transform:translateY(-50%);z-index:41}
+.feednav button{width:52px;height:52px;border-radius:50%;background:#000a;color:#fff;border:1.5px solid #fff4;font-size:22px;padding:0}
+@media(max-width:700px){#v-board.feed .feednav{display:none}#v-board.feed .screen{top:56px;bottom:150px}#v-board.feed .stk{right:8px}}
+/* Grid: tiles load lazily so long walls stay quick */
+.wall .tile{content-visibility:auto;contain-intrinsic-size:auto 330px}
+.boardtools{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.meta .expand{justify-self:start;margin-top:6px;min-height:34px;padding:4px 12px;font-size:13px;background:#00000012;color:var(--paperink);border:1.5px solid #00000020;border-radius:99px}
 
 .flag{display:inline-block;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:99px;background:#e2463d;color:#fff;margin-top:4px}
 .flag.soft{background:#f5c33b;color:#2a2018}

@@ -25,6 +25,8 @@ function setStatus(t) { $('#status').textContent = t }
 function msg(el, text, kind) { const m = $(el); m.textContent = text; m.className = 'msg show ' + kind }
 function clearMsg(el) { $(el).className = 'msg' }
 const isMobile = () => matchMedia('(max-width:700px)').matches;
+let feedPref = null; // null = automatic (feed on phones, grid on computers)
+const feedOn = () => feedPref ?? isMobile();
 
 // Turn a Canva share link into its embeddable player, when we can.
 function canvaEmbed(u) {
@@ -59,7 +61,7 @@ function show(v) {
   for (const s of VIEWS) $('#v-' + s).hidden = s !== sec;
   $('#teacherbox').hidden = role === 'student';
   for (const a of $$('nav a')) a.dataset.v === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  $('#v-board').classList.toggle('feed', v === 'board' && isMobile() && boardItems().items.length > 0);
+  setFeed(v === 'board' && feedOn() && boardItems().items.length > 0);
   if (v === 'board') observeFeed();
 }
 function route() { show((location.hash || '#').slice(1)) }
@@ -142,7 +144,7 @@ async function loadClass() {
 function screen(it, big) {
   if (it.kind === 'file') {
     const u = urlCache.get(it.storage_path)?.url;
-    return `<div class="screen">${u ? `<video controls preload="metadata" playsinline src="${esc(u)}"></video>` : '<small style="color:#bbb">Video unavailable</small>'}</div>`;
+    return `<div class="screen">${u ? `<video controls preload="none" data-lazy playsinline src="${esc(u)}"></video>` : '<small style="color:#bbb">Video unavailable</small>'}</div>`;
   }
   const ok = /^https:\/\//.test(it.url || '');
   if (!ok) return '<div class="screen"><small style="color:#bbb">Link unavailable</small></div>';
@@ -228,10 +230,11 @@ function renderBoard() {
   $('#btitle').textContent = t ? t.title : 'Class wall';
   $('#lockmsg').innerHTML = lock;
   const emptyMsg = (role !== 'teacher' && lock) ? '' : `<div class="empty" style="grid-column:1/-1">${t ? 'No videos for this topic yet.' : 'No topics yet.'}</div>`;
-  patch($('#wall'), items.map(it => ({ key: it.id, html: `<article class="tile" style="--r:${tilt(it.id)}deg">${screen(it)}<div class="meta"><b>${esc(it.title)}</b><span>${esc(it.name)} · ${esc(fmtTime(it.created_at))}</span>${it.on_wall ? '' : `<span class="flag soft">${role === 'teacher' ? 'Kept off the class wall' : 'Your teacher kept this one off the class wall'}</span>`}</div><div class="stk"></div></article>` })), emptyMsg);
+  patch($('#wall'), items.map(it => ({ key: it.id, html: `<article class="tile" style="--r:${tilt(it.id)}deg">${screen(it)}<div class="meta"><b>${esc(it.title)}</b><span>${esc(it.name)} · ${esc(fmtTime(it.created_at))}</span><button type="button" class="expand" data-expand>▶ Watch full screen</button>${it.on_wall ? '' : `<span class="flag soft">${role === 'teacher' ? 'Kept off the class wall' : 'Your teacher kept this one off the class wall'}</span>`}</div><div class="stk"></div></article>` })), emptyMsg);
   for (const el of $$('#wall .tile')) el.querySelector('.stk').innerHTML = unlocked && subs.find(x => x.id === el.dataset.k)?.on_wall ? stickerHtml(el.dataset.k) : '';
   $('#watchnote').hidden = role !== 'student';
-  if (!$('#v-board').hidden) { $('#v-board').classList.toggle('feed', isMobile() && items.length > 0); observeFeed() }
+  $('#watchall').hidden = items.length < 2;
+  if (!$('#v-board').hidden) { setFeed(feedOn() && items.length > 0); observeFeed() }
 }
 
 let tPending = false;
@@ -388,7 +391,50 @@ function render() {
   for (const a of $$('nav a')) a.dataset.v === cur ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
 }
 
-// ---------- mobile feed: pause and unload videos that scroll away ----------
+// ---------- feed: one video per screen, on phones and computers ----------
+function setFeed(on) {
+  const b = $('#v-board'), was = b.classList.contains('feed');
+  b.classList.toggle('feed', on);
+  document.body.style.overflow = on ? 'hidden' : '';
+  if (on !== was) updateCount();
+}
+function feedIndex() { const w = $('#wall'); return w.clientHeight ? Math.round(w.scrollTop / w.clientHeight) : 0 }
+function goTo(i, smooth = true) {
+  const tiles = $$('#wall .tile'); if (!tiles.length) return;
+  i = Math.max(0, Math.min(tiles.length - 1, i));
+  $('#wall').scrollTo({ top: i * $('#wall').clientHeight, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+}
+function updateCount() {
+  const n = $$('#wall .tile').length;
+  $('#fcount').textContent = $('#v-board').classList.contains('feed') && n ? `${Math.min(n, feedIndex() + 1)} of ${n}` : '';
+}
+$('#wall').addEventListener('scroll', () => { if ($('#v-board').classList.contains('feed')) updateCount() }, { passive: true });
+$('#fnext').onclick = () => goTo(feedIndex() + 1);
+$('#fprev').onclick = () => goTo(feedIndex() - 1);
+$('#fgrid').onclick = () => { const k = $$('#wall .tile')[feedIndex()]?.dataset.k; feedPref = false; setFeed(false); if (k) $(`#wall .tile[data-k="${k}"]`)?.scrollIntoView({ block: 'center' }) };
+$('#watchall').onclick = () => { feedPref = true; setFeed(true); goTo(0, false); updateCount() };
+document.addEventListener('keydown', e => {
+  if (!$('#v-board').classList.contains('feed') || $('#v-board').hidden || $('#dlg').open) return;
+  if (e.target.closest?.('input,select,textarea')) return;
+  if (['ArrowDown', 'PageDown', 'j'].includes(e.key)) { e.preventDefault(); goTo(feedIndex() + 1) }
+  else if (['ArrowUp', 'PageUp', 'k'].includes(e.key)) { e.preventDefault(); goTo(feedIndex() - 1) }
+  else if (e.key === 'Home') { e.preventDefault(); goTo(0) }
+  else if (e.key === 'End') { e.preventDefault(); goTo(1e9) }
+  else if (e.key === 'Escape' && !isMobile()) $('#fgrid').click();
+});
+document.addEventListener('click', e => {
+  const x = e.target.closest('[data-expand]'); if (!x) return;
+  const tiles = $$('#wall .tile'), i = tiles.indexOf(x.closest('.tile'));
+  feedPref = true; setFeed(true); goTo(i, false); updateCount();
+});
+
+// Videos fetch their first frame only when they come near the screen.
+const lazyIO = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) { e.target.preload = 'metadata'; lazyIO.unobserve(e.target) }
+}, { rootMargin: '800px 0px' });
+new MutationObserver(() => $$('video[data-lazy]').forEach(v => { v.removeAttribute('data-lazy'); lazyIO.observe(v) }))
+  .observe(document.body, { childList: true, subtree: true });
+
 let io = null;
 function observeFeed() {
   io?.disconnect();

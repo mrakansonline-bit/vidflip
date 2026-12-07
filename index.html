@@ -217,10 +217,14 @@
 <section class="band" id="v-board" hidden><div class="wrap">
   <div class="feedbar">
     <select id="ftopic" aria-label="Topic"></select>
+    <span class="count" id="fcount" aria-live="polite"></span>
+    <button type="button" id="fgrid" aria-label="Show all videos as a grid">▦ Grid</button>
     <a class="btn" id="fexit" href="#submit">Post</a>
   </div>
+  <div class="feednav"><button type="button" id="fprev" aria-label="Previous video">▲</button><button type="button" id="fnext" aria-label="Next video">▼</button></div>
   <div class="row"><h2 style="font-size:clamp(28px,4vw,40px)" id="btitle">Class wall</h2>
-    <div style="width:min(100%,320px)"><label for="btopic" style="margin-top:0">Topic</label><select id="btopic"></select></div></div>
+    <div class="boardtools"><button type="button" class="rec" id="watchall" hidden>▶ Watch one by one</button>
+    <div style="width:min(100%,320px)"><label for="btopic" style="margin-top:0">Topic</label><select id="btopic"></select></div></div></div>
   <div id="lockmsg"></div>
   <div class="wall" id="wall"></div>
   <p class="hint" style="margin-top:28px" id="watchnote" hidden>Your teacher can see how long each video on the wall was watched.</p>
