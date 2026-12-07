@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Josefin+Sans:wght@600;700&family=Caveat:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=20261207d">
+<link rel="stylesheet" href="styles.css?v=20261207e">
 </head>
 <body>
 <header>
@@ -249,7 +249,7 @@
     <div id="tclass">
       <div class="row" style="margin-top:32px">
         <div class="stats"><div><b id="s-total">0</b>videos</div><div><b id="s-rev">0</b>reviewed</div><div><b id="s-stu">0</b>students joined</div></div>
-        <div style="width:min(100%,320px)"><label for="ttopic" style="margin-top:0">Show</label><select id="ttopic"></select></div>
+        <div style="width:min(100%,320px)"><label for="ttopic" style="margin-top:0">Show</label><select id="ttopic"></select><button type="button" class="rec" id="chanbtn" style="margin-top:10px;width:100%">📺 Play all as a class channel</button></div>
       </div>
       <div class="grid2" style="margin-top:28px">
         <div class="card"><h2 style="font-size:26px">Submissions</h2><div id="tlist"></div></div>
@@ -272,9 +272,22 @@
 </div></section>
 </main>
 
+<div id="channel" hidden aria-label="Class channel">
+  <div class="ch-stage" id="chstage"></div>
+  <div class="ch-cap" id="chcap"></div>
+  <div class="ch-bar"><i id="chprog"></i></div>
+  <div class="ch-ctl" id="chctl">
+    <button type="button" id="chprev" aria-label="Previous video">⏮</button>
+    <button type="button" id="chpause" aria-label="Pause the channel">⏸</button>
+    <button type="button" id="chnext" aria-label="Next video">⏭</button>
+    <label class="ch-set">Canva videos move on after <select id="chsecs"><option>30</option><option>45</option><option selected>60</option><option>90</option><option>120</option><option>180</option></select> s</label>
+    <label class="ch-set"><input type="checkbox" id="chskipcanva"> Uploaded videos only</label>
+    <button type="button" id="chexit" aria-label="Exit the channel">✕ Exit</button>
+  </div>
+</div>
 <dialog id="dlg"><h3 style="font-size:20px" id="dtext">Are you sure?</h3><p class="hint" id="dsub"></p>
 <div class="acts"><button class="rec" id="dyes">Delete</button><button class="ghost" id="dno">Cancel</button></div></dialog>
 
-<script type="module" src="app.js?v=20261207d"></script>
+<script type="module" src="app.js?v=20261207e"></script>
 </body>
 </html>

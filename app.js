@@ -320,6 +320,86 @@ function renderTeacher() {
   renderParticipation(items);
 }
 
+// ---------- class channel: play every included video in order, looping (teacher) ----------
+const ch = { list: [], i: 0, timer: null, tick: null, paused: false, start: 0, len: 0, left: 0, idle: null, lock: null };
+function chList() {
+  const tid = $('#ttopic').value, order = new Map(topics.map((t, i) => [t.id, i]));
+  return subs.filter(s => s.on_wall && (!tid || s.topic_id === tid) && (s.kind === 'file' ? s.storage_path : canvaEmbed(s.url) || s.kind === 'link'))
+    .filter(s => !$('#chskipcanva').checked || s.kind === 'file')
+    .sort((a, b) => (order.get(a.topic_id) ?? 0) - (order.get(b.topic_id) ?? 0) || a.created_at.localeCompare(b.created_at));
+}
+async function chOpen() {
+  ch.list = chList(); ch.i = 0; ch.paused = false;
+  $('#channel').hidden = false; document.body.style.overflow = 'hidden';
+  const el = $('#channel');
+  try { await (el.requestFullscreen?.() || el.webkitRequestFullscreen?.()) } catch { }
+  try { ch.lock = await navigator.wakeLock?.request('screen') } catch { }
+  chWake(); chPlay();
+}
+function chClose() {
+  chStop(); $('#chstage').innerHTML = ''; $('#channel').hidden = true; document.body.style.overflow = '';
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen?.() || document.webkitExitFullscreen?.())?.catch?.(() => { });
+  ch.lock?.release?.().catch(() => { }); ch.lock = null;
+}
+function chStop() { clearTimeout(ch.timer); clearInterval(ch.tick); ch.timer = ch.tick = null }
+function chGo(d) { if (!ch.list.length) return; ch.i = (ch.i + d + ch.list.length) % ch.list.length; if (ch.i === 0) ch.list = chList().length ? chList() : ch.list; chPlay() }
+async function chPlay() {
+  chStop(); $('#chpause').textContent = '⏸'; ch.paused = false;
+  const stage = $('#chstage'), s = ch.list[ch.i];
+  if (!s) { stage.innerHTML = '<div class="ch-empty">No videos on the class wall for this topic yet.<br>Videos you include on the class wall will play here.</div>'; $('#chcap').innerHTML = ''; return }
+  $('#chcap').innerHTML = `<b>${esc(s.title)}</b><span>${esc(s.name)} · ${ch.i + 1} of ${ch.list.length}</span>`;
+  $('#chprog').style.width = '0';
+  if (s.kind === 'file') {
+    await signedUrls([s.storage_path]);
+    const u = urlCache.get(s.storage_path)?.url;
+    if (!u) { ch.timer = setTimeout(() => chGo(1), 1500); return }
+    stage.innerHTML = '';
+    const v = document.createElement('video');
+    v.src = u; v.playsInline = true; v.autoplay = true; v.controls = false; v.preload = 'auto';
+    v.onended = () => chGo(1);
+    v.onerror = () => { ch.timer = setTimeout(() => chGo(1), 1500) };
+    v.ontimeupdate = () => { if (v.duration) $('#chprog').style.width = (100 * v.currentTime / v.duration) + '%' };
+    stage.appendChild(v);
+    v.play().catch(() => { v.muted = true; v.play().catch(() => { }); stage.insertAdjacentHTML('beforeend', '<div class="ch-tap">Muted by the browser. Tap anywhere for sound.</div>') });
+  } else {
+    const emb = canvaEmbed(s.url);
+    stage.innerHTML = emb ? `<iframe src="${esc(emb)}" allow="autoplay; fullscreen" allowfullscreen title="${esc(s.title)}"></iframe><div class="ch-tap">Canva video: tap ▶ in the player to start it</div>`
+      : `<div class="ch-empty">${esc(s.title)}<br><small>This link can't play inside VidFlip.</small></div>`;
+    setTimeout(() => stage.querySelector('.ch-tap')?.remove(), 6000);
+    chTimed(emb ? +$('#chsecs').value : 5);
+  }
+}
+function chTimed(secs) {
+  ch.len = secs * 1000; ch.left = ch.len; ch.start = Date.now();
+  ch.timer = setTimeout(() => chGo(1), ch.left);
+  ch.tick = setInterval(() => { $('#chprog').style.width = Math.min(100, 100 * (ch.len - ch.left + Date.now() - ch.start) / ch.len) + '%' }, 250);
+}
+function chPause() {
+  const v = $('#chstage video');
+  if (!ch.paused) {
+    ch.paused = true; $('#chpause').textContent = '▶';
+    if (v) v.pause(); else { ch.left -= Date.now() - ch.start; chStop() }
+  } else {
+    ch.paused = false; $('#chpause').textContent = '⏸';
+    if (v) v.play().catch(() => { }); else if (ch.list[ch.i]) { ch.start = Date.now(); ch.timer = setTimeout(() => chGo(1), ch.left); ch.tick = setInterval(() => { $('#chprog').style.width = Math.min(100, 100 * (ch.len - ch.left + Date.now() - ch.start) / ch.len) + '%' }, 250) }
+  }
+}
+function chWake() { $('#channel').classList.remove('idle'); clearTimeout(ch.idle); ch.idle = setTimeout(() => $('#channel').classList.add('idle'), 3500) }
+$('#chanbtn').onclick = chOpen;
+$('#chexit').onclick = chClose;
+$('#chnext').onclick = () => chGo(1);
+$('#chprev').onclick = () => chGo(-1);
+$('#chpause').onclick = chPause;
+$('#chskipcanva').onchange = () => { ch.list = chList(); ch.i = 0; chPlay() };
+$('#channel').addEventListener('pointermove', chWake);
+$('#channel').addEventListener('pointerdown', e => { chWake(); const v = $('#chstage video'); if (v?.muted && !e.target.closest('.ch-ctl')) { v.muted = false; $('#chstage .ch-tap')?.remove() } });
+document.addEventListener('keydown', e => {
+  if ($('#channel').hidden) return;
+  if (e.key === 'Escape') chClose(); else if (e.key === 'ArrowRight') chGo(1); else if (e.key === 'ArrowLeft') chGo(-1); else if (e.key === ' ') { e.preventDefault(); chPause() } else return;
+  chWake();
+}, true);
+document.addEventListener('visibilitychange', async () => { if (!$('#channel').hidden && document.visibilityState === 'visible' && (!ch.lock || ch.lock.released)) { try { ch.lock = await navigator.wakeLock?.request('screen') } catch { } } });
+
 // ---------- participation (teacher view) ----------
 const nameOf = id => roster.find(m => m.user_id === id)?.name || (id === uid ? 'You (teacher)' : 'Removed student');
 function stickerSummary(subId) {
