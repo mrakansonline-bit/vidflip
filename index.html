@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Josefin+Sans:wght@600;700&family=Caveat:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <script>try{if(localStorage.getItem("vf-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261207g">
+<link rel="stylesheet" href="styles.css?v=20261208a">
 </head>
 <body>
 <header>
@@ -49,10 +49,14 @@
         <input id="jcode" class="codein" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Apple3">
         <label for="jname">Your name</label>
         <input id="jname" maxlength="80" autocomplete="name" placeholder="First and last name">
+        <label for="jpin" id="jpinlab">Make a 4-digit PIN</label>
+        <input id="jpin" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
+        <p class="hint" id="jpinhint" style="color:#b9a78d;margin:6px 0 0">You'll use it to sign back in on another device. Keep it secret.</p>
         <div class="msg" id="jmsg" role="status"></div>
         <button class="rec big" type="submit" id="jbtn">Join class</button>
+        <p class="jswitch"><button type="button" class="linkish" id="jback">Already joined? Sign back in</button></p>
       </div>
-      <p class="caption">Use the same device and browser each time so your videos stay yours.</p>
+      <p class="caption" id="jcaption">New device or cleared browser? Tap "Sign back in" and use your PIN.</p>
     </form>
   </div>
 
@@ -139,7 +143,11 @@
     <div class="acts" style="margin-top:20px"><button class="rec" id="send" type="submit">Submit video</button></div>
   </form>
   <aside>
-    <div class="card topic" id="tcard"></div>
+    <form class="card pincard" id="pincard" hidden novalidate><h3 style="font-size:20px">Set your sign-back-in PIN</h3>
+        <p class="hint">Pick 4 digits so you can get back to your videos on another device or after clearing this browser.</p>
+        <div class="pinrow"><input id="mypin" class="pinin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" aria-label="4-digit PIN"><button type="submit" class="small">Save PIN</button></div>
+        <div class="msg" id="pinmsg" role="status"></div></form>
+      <div class="card topic" id="tcard"></div>
     <div class="card helpcard" style="margin-top:20px">
       <div class="phone sm"><video class="howto" controls playsinline preload="none" poster="assets/how-to-poster.jpg" src="assets/how-to-post.mp4" aria-label="How to post your video, 27 second walkthrough"></video></div>
       <div><h3 style="font-size:20px">How to post</h3><p class="hint">A 27-second walkthrough of joining, sharing from Canva and posting.</p><a class="btn ghost" href="#guide" style="margin-top:10px">Open the student guide</a></div>
@@ -171,8 +179,9 @@
 
   <ol class="gsteps">
     <li><h2>Join your class</h2>
-      <p>You only do this once per class. VidFlip remembers you after that, as long as you use the same device and browser.</p>
-      <ol><li>Open the VidFlip link your teacher shared.</li><li>In <b>Join your class</b>, type your <b>class code</b> (capital letters don't matter) and your name.</li><li>Tap <b>Join class</b>.</li></ol>
+      <p>You only do this once per class. VidFlip remembers you on this device. On a new device, or after clearing your browser, use <b>Sign back in</b> with your class code, name and PIN.</p>
+      <ol><li>Open the VidFlip link your teacher shared.</li><li>In <b>Join your class</b>, type your <b>class code</b> (capital letters don't matter) and your name.</li><li>Make a <b>4-digit PIN</b> and remember it. Don't share it.</li><li>Tap <b>Join class</b>.</li></ol>
+      <p class="hint"><b>Forgot your PIN?</b> Your teacher can make you a new one.</p>
       <p class="hint">In more than one class? Tap <b>Join another class</b> at the top, then switch classes with the menu beside it.</p></li>
     <li><h2>Copy your Canva share link</h2>
       <p>A Canva link is the best way to post. It works for any length of video.</p>
@@ -305,6 +314,6 @@
 <dialog id="dlg"><h3 style="font-size:20px" id="dtext">Are you sure?</h3><p class="hint" id="dsub"></p>
 <div class="acts"><button class="rec" id="dyes">Delete</button><button class="ghost" id="dno">Cancel</button></div></dialog>
 
-<script type="module" src="app.js?v=20261207g"></script>
+<script type="module" src="app.js?v=20261208a"></script>
 </body>
 </html>

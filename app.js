@@ -159,6 +159,8 @@ async function loadClass() {
       views = w.data || [];
       const h = await sb.from('comment_holds').select('*').eq('class_id', classId);
       holds = h.data || [];
+      const ps = await sb.rpc('pin_status', { cid: classId });
+      pinStatus = Object.fromEntries((ps.data || []).map(x => [x.user_id, x.has_pin]));
     }
     await signedUrls(subs.filter(x => x.kind === 'file').map(x => x.storage_path));
     setStatus(role === 'teacher' ? 'Signed in as the teacher' : `Signed in as ${myNames[classId] || 'a student'}`);
@@ -346,7 +348,7 @@ function renderTeacher() {
     return `<div><span><b>${esc(t.title)}</b><br><span class="pill ${t.open ? 'on' : 'closed'}">Posting ${t.open ? 'open' : 'closed'}</span> <span class="pill ${t.shared ? 'on' : ''}">Sharing ${t.shared ? 'on' : 'off'}</span><br><span class="hint">${n} video${n === 1 ? '' : 's'}${(() => { const p = subs.filter(i => i.topic_id === t.id && i.wall_request === 'private' && i.on_wall).length; return p ? ` · <b style="color:#ffab9e">${p} asked not to be shared</b>` : '' })()}</span></span>
     <span class="acts" style="margin:0"><button class="small ${t.shared ? 'ghost' : 'rec'}" data-share="${esc(t.id)}">${t.shared ? 'Stop sharing' : 'Open for sharing'}</button><button class="ghost small" data-toggle="${esc(t.id)}">${t.open ? 'Close posting' : 'Reopen posting'}</button><button class="ghost small" data-deltopic="${esc(t.id)}">Delete</button></span></div>`;
   }).join('') : '<p class="hint">No topics yet. Add one above.</p>';
-  $('#roster').innerHTML = roster.length ? roster.map(m => `<div><span>${esc(m.name)}<br><span class="hint">Joined ${esc(fmtTime(m.joined_at))}</span></span><span class="acts" style="margin:0">${holds.some(h => h.user_id === m.user_id && h.held) ? `<button class="small" data-hold="0" data-u="${esc(m.user_id)}">Allow comments</button>` : `<button class="ghost small" data-hold="1" data-u="${esc(m.user_id)}">Hold comments</button>`}<button class="ghost small" data-kick="${esc(m.user_id)}">Remove</button></span></div>`).join('')
+  $('#roster').innerHTML = roster.length ? roster.map(m => `<div><span>${esc(m.name)}<br><span class="hint">Joined ${esc(fmtTime(m.joined_at))} · ${shownPins[m.user_id] ? `<b class="newpin">New PIN: ${esc(shownPins[m.user_id])}</b>` : pinStatus[m.user_id] ? 'PIN set' : 'No PIN yet'}</span></span><span class="acts" style="margin:0"><button class="ghost small" data-pinreset="${esc(m.user_id)}">${pinStatus[m.user_id] ? 'Reset PIN' : 'Make PIN'}</button>${holds.some(h => h.user_id === m.user_id && h.held) ? `<button class="small" data-hold="0" data-u="${esc(m.user_id)}">Allow comments</button>` : `<button class="ghost small" data-hold="1" data-u="${esc(m.user_id)}">Hold comments</button>`}<button class="ghost small" data-kick="${esc(m.user_id)}">Remove</button></span></div>`).join('')
     : `<p class="hint">No students yet. Share the code <span class="code">${esc(c.code)}</span>.</p>`;
   renderParticipation(items);
   renderSafety();
@@ -768,11 +770,24 @@ function unloadEmbed(sc) {
 }
 
 // ---------- student: join and post ----------
+let joinMode = 'join';
+function setJoinMode(m) {
+  joinMode = m; const back = m === 'back';
+  $('#jpinlab').textContent = back ? 'Your PIN' : 'Make a 4-digit PIN';
+  $('#jpinhint').hidden = back;
+  $('#jbtn').textContent = back ? 'Sign back in' : 'Join class';
+  $('#jback').textContent = back ? 'New here? Join a class instead' : 'Already joined? Sign back in';
+  $('#joinform .dotrec').lastChild.textContent = back ? 'SIGN BACK IN' : 'JOIN YOUR CLASS';
+  clearMsg('#jmsg');
+}
+$('#jback').onclick = () => setJoinMode(joinMode === 'back' ? 'join' : 'back');
 $('#joinform').onsubmit = async e => {
   e.preventDefault(); if (busy) return;
   const code = $('#jcode').value.replace(/\s+/g, ''), name = $('#jname').value.trim();
   if (!/^[a-z]+[0-9]{1,2}$/i.test(code) && !/^[A-Z0-9]{6}$/i.test(code)) return msg('#jmsg', 'Class codes are a word and a number, like Apple3.', 'err');
   if (!name) return msg('#jmsg', 'Add your name so your teacher knows who you are.', 'err');
+  const pin = $('#jpin').value.trim();
+  if (!/^[0-9]{4}$/.test(pin)) return msg('#jmsg', joinMode === 'back' ? 'Enter your 4-digit PIN.' : 'Pick a 4-digit PIN you will remember.', 'err');
   busy = true; joining = true; $('#jbtn').disabled = true;
   try {
     if (role === 'teacher') throw new Error('You are signed in as the teacher. Sign out first to join as a student.');
@@ -780,11 +795,21 @@ $('#joinform').onsubmit = async e => {
       const { error } = await sb.auth.signInAnonymously();
       if (error) throw new Error(/rate/i.test(error.message) ? 'Too many students joined from this network in the last hour. Ask your teacher to raise the limit, then try again.' : 'Could not start your session. Try again.');
     }
-    const { data, error } = await sb.rpc('join_class', { p_code: code, p_name: name });
-    if (error) throw new Error(/No class/.test(error.message) ? 'No class has that code. Check it with your teacher.' : 'Could not join the class. Try again.');
+    let data;
+    if (joinMode === 'back') {
+      const r = await sb.rpc('reclaim_student', { p_code: code, p_name: name, p_pin: pin });
+      if (r.error) throw new Error(/No class/.test(r.error.message) ? 'No class has that code. Check it with your teacher.' : /No PIN/.test(r.error.message) ? r.error.message : 'Could not sign you back in. Try again.');
+      if (r.data?.error) throw new Error(r.data.error);
+      data = r.data;
+    } else {
+      const r = await sb.rpc('join_class', { p_code: code, p_name: name });
+      if (r.error) throw new Error(/No class/.test(r.error.message) ? 'No class has that code. Check it with your teacher.' : 'Could not join the class. Try again.');
+      data = r.data;
+      await sb.rpc('set_my_pin', { p_pin: pin });
+    }
     store.set('vf-name', name);
     store.set('vf-class', data.id);
-    $('#jcode').value = ''; clearMsg('#jmsg');
+    $('#jcode').value = ''; $('#jpin').value = ''; clearMsg('#jmsg'); setJoinMode('join');
     joining = false; busy = false;
     await boot();
     location.hash = '#submit'; route();
@@ -960,6 +985,16 @@ document.addEventListener('click', async e => {
     if (error) return setStatus('Could not delete that comment.');
     comments = comments.filter(x => x.id !== cmdel.dataset.cmdel); renderTeacher(); renderBoard(); return;
   }
+  const pr = e.target.closest('[data-pinreset]');
+  if (pr) {
+    pr.disabled = true;
+    const { data, error } = await sb.rpc('reset_student_pin', { cid: classId, uid: pr.dataset.pinreset });
+    pr.disabled = false;
+    if (error) return setStatus('Could not reset that PIN.');
+    shownPins[pr.dataset.pinreset] = data; pinStatus[pr.dataset.pinreset] = true;
+    setStatus('New PIN made. Tell the student in person; it only shows until you leave this page.');
+    renderTeacher(); return;
+  }
   const hold = e.target.closest('[data-hold]');
   if (hold) {
     const on = hold.dataset.hold === '1', u = hold.dataset.u;
@@ -1083,6 +1118,24 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('focusout', e => { if (e.target.matches?.('[data-note]') && tPending) setTimeout(renderTeacher, 0) });
 
+// ---------- sign-back-in PIN ----------
+async function checkPin() {
+  if (role !== 'student' || !classes.length) { $('#pincard').hidden = true; return }
+  const { data } = await sb.rpc('has_pin');
+  $('#pincard').hidden = data !== false;
+}
+$('#pincard').onsubmit = async e => {
+  e.preventDefault();
+  const pin = $('#mypin').value.trim();
+  if (!/^[0-9]{4}$/.test(pin)) return msg('#pinmsg', 'Your PIN must be 4 digits.', 'err');
+  const { error } = await sb.rpc('set_my_pin', { p_pin: pin });
+  if (error) return msg('#pinmsg', 'Could not save your PIN. Try again.', 'err');
+  $('#mypin').value = ''; msg('#pinmsg', 'Saved! Sign back in anywhere with your class code, name and this PIN.', 'ok');
+  setTimeout(() => { $('#pincard').hidden = true; clearMsg('#pinmsg') }, 4000);
+};
+const shownPins = {};
+let pinStatus = {};
+
 // ---------- start ----------
 async function boot() {
   const { data } = await sb.auth.getSession();
@@ -1099,6 +1152,7 @@ async function boot() {
     else setStatus(role === 'teacher' ? (isTeacher ? 'Create a class to get started' : 'Signed in') : 'Enter your class code to get started');
   } else setStatus('Welcome to VidFlip');
   render(); route();
+  checkPin();
 }
 
 async function start() {

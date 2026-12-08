@@ -307,3 +307,12 @@ details.an summary{cursor:pointer;font-weight:600;font-size:15px}
 .endlist .check{display:flex;gap:8px;align-items:flex-start;font-weight:400}
 .endlist input{width:auto;min-height:0;margin-top:4px}
 #endbox>summary{list-style:none}#endbox>summary::-webkit-details-marker{display:none}
+
+/* sign back in */
+.pinin{font:700 26px 'Josefin Sans',Inter,sans-serif;letter-spacing:.5em;text-align:center;max-width:180px}
+.print .pinin{background:#0e0a07;border-color:#5a4636}
+.jswitch{margin:14px 0 0;text-align:center}
+.print .linkish{color:#9cc7f0}
+.pincard{margin-bottom:20px;border-color:#f5c33b88}
+.pinrow{display:flex;gap:10px;align-items:center;margin-top:10px}
+.newpin{color:var(--rec);font-size:15px}
