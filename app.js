@@ -315,7 +315,7 @@ function renderTeacher() {
   const c = curClass();
   $('#classcard').innerHTML = c ? `<div class="lab" style="color:var(--rec);font-weight:600;font-size:14px">Class code for ${esc(c.name)}</div>
     <div class="bigcode">${esc(c.code)}</div>
-    <p class="hint">Students go to <b>${esc(location.host)}</b>, tap "I'm a student" and enter this code.</p>
+    <p class="hint">Students go to <b>vidflipclass.github.io</b>, tap "I'm a student" and enter this code.</p>
     <div class="acts"><button class="ghost small" data-newcode="${esc(c.id)}">Make a new code</button><button class="ghost small" data-delclass="${esc(c.id)}">Delete class</button></div>`
     : `<h2 style="font-size:22px">No classes yet</h2><p class="hint">Create your first class to get a code for students.</p>`;
   $('#tclass').hidden = !c;
